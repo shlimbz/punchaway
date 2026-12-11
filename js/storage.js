@@ -15,7 +15,7 @@
       version: 1,
       cleared: [],   // 클리어한 보스 id 목록 (명패)
       bosses: {},    // id → { attempts, wins, koWins, bestTime }
-      settings: { sound: true, hints: true }
+      settings: { sound: true, hints: false, unlockAll: true, god: false }
     };
   }
 

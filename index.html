@@ -21,7 +21,7 @@
 
     <div id="hud" class="hidden">
       <div class="plate me">
-        <div class="who"><span class="rank">신입</span>나신입</div>
+        <div class="who"><span class="rank" id="myRank">신입</span>나신입<span class="god hidden" id="godTag">무한</span></div>
         <div class="bar"><i class="ghost"></i><i class="fill"></i></div>
       </div>
       <div class="clock">
@@ -58,7 +58,7 @@
       <button class="btn big" id="btnStart">출근하기</button>
       <div class="row">
         <button class="btn" id="btnHow">조작법</button>
-        <button class="btn" id="btnOrg">조직도</button>
+        <button class="btn" id="btnTest">테스트 설정</button>
         <button class="btn icon" id="btnSound" aria-label="소리 켜고 끄기">소리 켬</button>
       </div>
       <p class="pc-keys">PC: Q·E 펀치 / A·D 회피 (꾹 = 훅·가드)</p>
@@ -75,14 +75,16 @@
         <div class="hz def"><b>왼쪽</b>탭 = 회피<br>꾹 누르기 = 가드</div>
         <div class="hz def"><b>오른쪽</b>탭 = 회피<br>꾹 누르기 = 가드</div>
       </div>
+      <p class="rule-key">주먹이 온 <b>반대로 피하고</b>, 주먹이 온 <b>쪽을 쳐라</b></p>
       <table class="rules">
         <tr><th>상대 공격</th><th>예고</th><th>막는 법</th></tr>
-        <tr><td>잽</td><td>주먹을 살짝 당김</td><td>아무 쪽 회피 · 가드하면 0</td></tr>
-        <tr><td>훅</td><td>팔을 크게 젖힘</td><td><b>반대쪽</b>으로 회피 · 가드는 일부 데미지</td></tr>
-        <tr><td>페이크</td><td>훅처럼 보임</td><td>먼저 피하면 손해</td></tr>
+        <tr><td>잽 <em>!</em></td><td>주먹을 살짝 당김</td><td>반대쪽 회피 · 가드하면 0</td></tr>
+        <tr><td>훅 <em>!!</em></td><td>팔을 크게 젖힘</td><td>반대쪽 회피 · 가드는 40%<br>젖히는 순간 그쪽을 치면 <b>선제 공격</b></td></tr>
+        <tr><td>페이크</td><td>훅처럼 보임</td><td>먼저 피하거나 치면 손해</td></tr>
+        <tr><td>시간차</td><td>젖힌 채 부들부들</td><td>서두르지 말고 끝까지 보기</td></tr>
       </table>
       <ul class="tips">
-        <li>피한 직후 상대가 <b>빈틈</b>을 보여요. 그때 때리세요!</li>
+        <li>왼쪽 주먹을 <b>오른쪽으로 피한 뒤 왼손으로</b> 치면 카운터(1.4배). 엄지 두 개가 번갈아 움직여요.</li>
         <li>맞기 직전에 피하면 <b>퍼펙트</b>: 빈틈이 더 길고 데미지 1.5배.</li>
         <li>가드 중인 상대는 잽이 막혀요. <b>훅은 가드를 깹니다.</b></li>
         <li>무작정 연타하면 상대가 짜증 내며 반격해요.</li>
@@ -91,14 +93,26 @@
     </div>
   </div>
 
-  <!-- ===== 조직도 (기록) ===== -->
+  <!-- ===== 조직도 = 상대 고르기 ===== -->
   <div class="screen hidden" id="scrOrg">
     <div class="sheet">
       <h2>갑질컴퍼니 조직도</h2>
+      <p class="meta">도전할 상대를 고르세요</p>
       <ol class="org" id="orgList"></ol>
       <div class="row">
-        <button class="btn big" data-close>닫기</button>
+        <button class="btn" data-close>타이틀로</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ===== 테스트 설정 ===== -->
+  <div class="screen hidden" id="scrTest">
+    <div class="sheet small">
+      <h2>테스트 설정</h2>
+      <label class="opt"><span>모든 보스 열기<small>앞 보스를 안 이겨도 도전 가능</small></span><input type="checkbox" id="optUnlock"></label>
+      <label class="opt"><span>체력 무한<small>맞아도 체력이 줄지 않아요 (기록 저장 안 함)</small></span><input type="checkbox" id="optGod"></label>
+      <label class="opt"><span>힌트 항상 표시<small>눌러야 할 칸이 매번 반짝여요</small></span><input type="checkbox" id="optHints"></label>
+      <button class="btn big" data-close>완료</button>
       <button class="link" id="btnReset">기록 초기화</button>
     </div>
   </div>
@@ -106,9 +120,9 @@
   <!-- ===== 대진 소개 ===== -->
   <div class="screen hidden vs" id="scrVs">
     <div class="sheet">
-      <p class="round">승진 심사 1차</p>
+      <p class="round" id="vsRound">승진 심사 1차</p>
       <div class="versus">
-        <div><span class="r">신입</span><b>나신입</b></div>
+        <div><span class="r" id="vsMyRank">신입</span><b>나신입</b></div>
         <em>VS</em>
         <div><span class="r" id="vsRank">사원</span><b id="vsName">김대충</b></div>
       </div>
@@ -139,6 +153,7 @@
       <p class="bubble" id="resLine"></p>
       <dl class="stats" id="resStats"></dl>
       <p class="tip" id="resTip"></p>
+      <div class="ending hidden" id="resEnding"><p>축하합니다! 당신은 이제 사장입니다!</p><b>“내일부터 전 직원 정시 퇴근이다!”</b></div>
       <button class="btn big" id="btnAgain">다시 하기</button>
       <div class="row">
         <button class="btn" id="btnNext">다음 상대</button>

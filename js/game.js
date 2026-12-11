@@ -1,19 +1,22 @@
 /* =========================================================================
  * game.js — 전체 게임 흐름
  * -------------------------------------------------------------------------
- * 화면 순서: 타이틀 → (처음이면 조작법) → 대진 소개 → 카운트다운 → 전투 → 결과
+ * 화면 순서: 타이틀 → 조직도(상대 고르기) → 대진 소개 → 카운트다운 → 전투 → 결과
  * 이 파일이 다른 모듈들을 연결합니다.
  *   Combat   : 전투 규칙 (combat.js)
  *   Renderer : 3D 화면 (renderer.js)
  *   Input    : 터치/키보드 (input.js)
  *   Sound    : 효과음 (audio.js)
- *   Storage  : 기록 저장 (storage.js)
+ *   Storage  : 기록·설정 저장 (storage.js)
  * ========================================================================= */
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
-  var boss = window.BOSSES[0];          // 1단계: 사원 김대충만 구현
+  var BOSSES = window.BOSSES;
+  var RANKS = window.PLAYER_RANKS;
+  var Store = window.Storage;
+  var boss = BOSSES[0];                 // 지금 상대
   var combat = null;                    // 현재 전투
   var phase = 'title';                  // title | intro | countdown | fight | ending | result
   var paused = false;
@@ -33,6 +36,7 @@
     renderer.setBoss(boss);
   } catch (e) {
     $('loading').textContent = '이 브라우저에서는 3D를 표시할 수 없어요. (WebGL 필요)';
+    if (window.console) console.error(e);
     return;
   }
 
@@ -61,14 +65,14 @@
   // ---------------------------------------------------------------------
   // 화면 전환
   // ---------------------------------------------------------------------
-  var SCREENS = ['scrTitle', 'scrHow', 'scrOrg', 'scrVs', 'scrPause', 'scrResult'];
+  var SCREENS = ['scrTitle', 'scrHow', 'scrOrg', 'scrTest', 'scrVs', 'scrPause', 'scrResult'];
   function show(id) {
     SCREENS.forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
   }
   function hideAll() { show(null); }
 
   // 사운드 설정
-  var soundOn = window.Storage.getSetting('sound') !== false;
+  var soundOn = Store.getSetting('sound') !== false;
   window.Sound.setEnabled(soundOn);
   function syncSoundBtn() { $('btnSound').textContent = soundOn ? '소리 켬' : '소리 끔'; }
   syncSoundBtn();
@@ -81,53 +85,66 @@
     });
   }
 
-  // 닫기 버튼 → 타이틀로
+  var afterClose = null;  // 조작법 등을 닫은 뒤 이어서 할 일
   Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
     b.addEventListener('click', function () {
       window.Sound.play('tap');
-      if (afterHow) { var f = afterHow; afterHow = null; f(); }
+      if (afterClose) { var f = afterClose; afterClose = null; f(); }
       else show('scrTitle');
     });
   });
 
-  var afterHow = null;  // 조작법을 닫은 뒤 이어서 할 일
-
   click('btnStart', function () {
     // 처음 하는 사람은 조작법부터
-    if (window.Storage.get(boss.id).attempts === 0) {
-      afterHow = goIntro;
-      show('scrHow');
-    } else goIntro();
+    var played = BOSSES.some(function (b) { return Store.get(b.id).attempts > 0; });
+    if (!played) { afterClose = openOrg; show('scrHow'); }
+    else openOrg();
   });
   click('btnHow', function () { show('scrHow'); });
-  click('btnOrg', function () { renderOrg(); show('scrOrg'); });
+  click('btnTest', function () { syncTestOpts(); show('scrTest'); });
   click('btnSound', function () {
     soundOn = !soundOn;
     window.Sound.setEnabled(soundOn);
-    window.Storage.setSetting('sound', soundOn);
+    Store.setSetting('sound', soundOn);
     syncSoundBtn();
   });
   var resetArmed = false;
   click('btnReset', function () {
     if (!resetArmed) { resetArmed = true; $('btnReset').textContent = '한 번 더 누르면 초기화돼요'; return; }
     resetArmed = false;
-    window.Storage.reset();
-    $('btnReset').textContent = '기록 초기화';
-    renderOrg();
+    var keep = { sound: soundOn, unlockAll: Store.getSetting('unlockAll'), god: Store.getSetting('god'), hints: Store.getSetting('hints') };
+    Store.reset();
+    for (var k in keep) Store.setSetting(k, keep[k]);
+    $('btnReset').textContent = '기록이 초기화됐어요';
   });
   click('btnFight', startCountdown);
   click('pauseBtn', function () { if (phase === 'fight') setPaused(true); });
   click('btnResume', function () { setPaused(false); });
-  click('btnRetry', function () { setPaused(false); goIntro(); });
+  click('btnRetry', function () { setPaused(false); goIntro(boss); });
   click('btnQuit', function () { setPaused(false); goTitle(); });
-  click('btnAgain', goIntro);
+  click('btnAgain', function () { goIntro(boss); });
   click('btnHome', goTitle);
   click('btnNext', function () {
-    flash('주임 박잔소리는 준비 중이에요', 'small');
+    var next = BOSSES[boss.order]; // order 는 1부터라서 다음 보스의 index
+    if (next) goIntro(next); else openOrg();
   });
 
   // ---------------------------------------------------------------------
-  // 조직도
+  // 테스트 설정
+  // ---------------------------------------------------------------------
+  var OPTS = { optUnlock: 'unlockAll', optGod: 'god', optHints: 'hints' };
+  function syncTestOpts() {
+    for (var id in OPTS) $(id).checked = !!Store.getSetting(OPTS[id]);
+  }
+  Object.keys(OPTS).forEach(function (id) {
+    $(id).addEventListener('change', function () {
+      Store.setSetting(OPTS[id], $(id).checked);
+      window.Sound.play('tap');
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  // 조직도 = 상대 고르기
   // ---------------------------------------------------------------------
   function fmtTime(s) {
     if (s == null) return '-';
@@ -136,21 +153,35 @@
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
 
-  function renderOrg() {
-    var all = [boss].concat(window.UPCOMING_BOSSES);
-    $('orgList').innerHTML = all.map(function (b) {
-      var playable = b === boss;
-      var rec = playable ? window.Storage.get(b.id) : null;
-      var cleared = playable && window.Storage.isCleared(b.id);
-      var cls = cleared ? 'cleared' : playable ? 'now' : 'locked';
-      var status = cleared ? '명패 획득 · ' + fmtTime(rec.bestTime)
-        : playable ? (rec.attempts ? '도전 ' + rec.attempts + '회' : '도전 가능')
-        : '준비 중';
-      return '<li class="' + cls + '"><span class="r">' + esc(b.rank) + '</span>' +
-        '<span class="n">' + esc(b.name) + '<small>' + esc(b.style) + '</small></span>' +
-        '<span class="s">' + esc(status) + '</span></li>';
-    }).reverse().join('');
+  /** 도전 가능한지: 테스트 설정이 켜져 있거나, 앞 보스를 이겼으면 */
+  function isUnlocked(b) {
+    if (b.order === 1 || Store.getSetting('unlockAll')) return true;
+    return Store.isCleared(BOSSES[b.order - 2].id);
   }
+
+  function openOrg() {
+    var list = $('orgList');
+    list.innerHTML = BOSSES.slice().reverse().map(function (b) {
+      var rec = Store.get(b.id);
+      var cleared = Store.isCleared(b.id);
+      var open = isUnlocked(b);
+      var cls = cleared ? 'cleared' : open ? 'now' : 'locked';
+      var status = cleared ? '명패 · ' + fmtTime(rec.bestTime)
+        : open ? (rec.attempts ? '도전 ' + rec.attempts + '회' : '도전 가능')
+        : '잠김';
+      return '<li class="' + cls + '"><button type="button" data-boss="' + b.order + '"' + (open ? '' : ' disabled') + '>' +
+        '<span class="r">' + esc(b.rank) + '</span>' +
+        '<span class="n">' + esc(b.name) + '<small>' + esc(b.animal) + ' · ' + esc(b.style) + '</small></span>' +
+        '<span class="s">' + esc(status) + '</span></button></li>';
+    }).join('');
+    show('scrOrg');
+  }
+  $('orgList').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-boss]');
+    if (!btn || btn.disabled) return;
+    window.Sound.play('tap');
+    goIntro(BOSSES[Number(btn.getAttribute('data-boss')) - 1]);
+  });
 
   // ---------------------------------------------------------------------
   // 흐름
@@ -163,29 +194,44 @@
     show('scrTitle');
   }
 
-  function goIntro() {
+  function setBoss(b) {
+    if (boss !== b || !renderer.boss) {
+      boss = b;
+      renderer.setBoss(b);
+    }
+  }
+
+  function goIntro(b) {
+    setBoss(b);
     phase = 'intro';
     combat = null;
     renderMode = 'idle';
     $('hud').classList.add('hidden');
+    $('vsRound').textContent = '승진 심사 ' + boss.order + '차';
+    $('vsMyRank').textContent = RANKS[boss.order - 1];
     $('vsRank').textContent = boss.rank;
     $('vsName').textContent = boss.name;
     $('vsLine').textContent = '“' + boss.introLine + '”';
-    var rec = window.Storage.get(boss.id);
+    var rec = Store.get(boss.id);
     $('vsMeta').textContent = boss.animal + ' · ' + boss.style +
-      (rec.attempts ? ' · 도전 ' + rec.attempts + '회' + (rec.bestTime != null ? ' · 최단 ' + fmtTime(rec.bestTime) : '') : '');
+      (rec.attempts ? ' · 도전 ' + rec.attempts + '회' + (rec.bestTime != null ? ' · 최단 ' + fmtTime(rec.bestTime) : '') : '') +
+      (Store.getSetting('god') ? ' · 체력 무한' : '');
     show('scrVs');
   }
 
   function startCountdown() {
     hideAll();
-    window.Storage.recordAttempt(boss.id);
-    var rec = window.Storage.get(boss.id);
-    var useHints = rec.attempts <= 2;   // 처음 두 판은 힌트 표시
-    combat = new window.Combat(boss, { hints: useHints ? boss.hints : 0 });
-    lastHp = { me: 1, foe: 1 };
+    Store.recordAttempt(boss.id);
+    var rec = Store.get(boss.id);
+    // 힌트: 설정이 켜져 있으면 매번, 아니면 첫 보스의 처음 두 판만
+    var hints = Store.getSetting('hints') ? 999 : (boss.hints && rec.attempts <= 2 ? boss.hints : 0);
+    var god = !!Store.getSetting('god');
+    combat = new window.Combat(boss, { hints: hints, god: god });
+    lastHp = { me: -1, foe: -1 };
     updateHud(true);
     $('hud').classList.remove('hidden');
+    $('myRank').textContent = RANKS[boss.order - 1];
+    $('godTag').classList.toggle('hidden', !god);
     $('foeRank').textContent = boss.rank;
     $('foeName').textContent = boss.name;
     renderMode = 'fight';
@@ -245,11 +291,12 @@
   var hintText = $('hintText');
   function showHint(ev) {
     input.hint(ev.zone, ev.dur);
+    var what = ev.kind === 'hook' ? '훅! ' : ev.kind === 'jab' ? '잽! ' : '';
     var msg = {
-      defAny: '잽! 아무 쪽으로나 피하기',
-      defL: '훅! 왼쪽으로 피하기',
-      defR: '훅! 오른쪽으로 피하기',
-      atkAny: '지금 때리기!'
+      defL: what + '왼쪽으로 피하기',
+      defR: what + '오른쪽으로 피하기',
+      atkL: '왼손으로 카운터!',
+      atkR: '오른손으로 카운터!'
     }[ev.zone];
     hintText.textContent = msg || '';
     hintText.classList.add('show');
@@ -263,6 +310,13 @@
   }
 
   function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+  var BLOCK_WHY = {
+    late: '늦었다!',
+    early: '너무 일러!',
+    wrongHand: '반대 손!',
+    armor: '안 통해!'
+  };
 
   // ---------------------------------------------------------------------
   // 전투 이벤트 처리
@@ -294,17 +348,32 @@
         else flash('-' + ev.dmg, 'small bad');
         break;
       case 'open': if (ev.perfect) flash('빈틈!', 'small perfect', 60); break;
-      case 'punchStart': break;
       case 'enemyHit':
         S.play(ev.kind === 'hook' ? 'hook' : 'jab');
-        flash(ev.combo >= 3 ? ev.combo + '콤보 -' + ev.dmg : '-' + ev.dmg, 'dmg');
+        var label = ev.counter ? '카운터 -' + ev.dmg : '-' + ev.dmg;
+        if (ev.combo >= 3) label = ev.combo + '콤보 ' + label;
+        flash(label, 'dmg');
         buzz(10);
+        break;
+      case 'interrupt':
+        hideTell();
+        S.play('guardBreak');
+        flash('선제 공격!', 'perfect');
+        buzz(20);
+        break;
+      case 'trapped':
+        hideTell();
+        S.play('annoyed');
+        flash('페이크였지롱', 'bad', 26);
         break;
       case 'guardBreak':
         S.play('guardBreak');
         flash('가드 브레이크!', 'perfect');
         break;
-      case 'blocked': S.play('blocked'); flash('막힘', 'small', 30); break;
+      case 'blocked':
+        S.play('blocked');
+        flash((ev.during === 'tell' && BLOCK_WHY[ev.why]) || '막힘', 'small', 30);
+        break;
       case 'whiff': flash('헛손질', 'small', 30); break;
       case 'annoyed': S.play('annoyed'); flash('짜증!', 'bad', 26); break;
       case 'ko':
@@ -331,7 +400,8 @@
   // 결과
   // ---------------------------------------------------------------------
   function finishMatch(res) {
-    var isBest = window.Storage.recordResult(boss.id, res);
+    // 체력 무한 모드는 기록에 남기지 않음
+    var isBest = res.god ? false : Store.recordResult(boss.id, res);
     renderMode = res.outcome === 'win' ? 'win' : res.outcome === 'lose' ? 'lose' : 'idle';
     setTimeout(function () {
       phase = 'result';
@@ -347,42 +417,51 @@
       lose: res.by === 'ko' ? 'KO 패…' : '판정패…',
       draw: '무승부'
     };
-    $('resKicker').textContent = res.outcome === 'win' ? '승진 심사 통과' : '승진 심사 탈락';
+    var won = res.outcome === 'win';
+    var last = boss.order === BOSSES.length;
+    $('resKicker').textContent = (won ? '승진 심사 통과' : '승진 심사 탈락') + (res.god ? ' · 체력 무한' : '');
     $('resTitle').textContent = titles[res.outcome];
-    $('resPlate').classList.toggle('hidden', res.outcome !== 'win');
+    $('resPlate').classList.toggle('hidden', !won);
     $('resPlate').firstChild.textContent = boss.rank;
-    $('resLine').textContent = boss.name + ': “' + (res.outcome === 'win' ? boss.winLine : boss.loseLine) + '”';
+    $('resLine').textContent = boss.name + ': “' + (won ? boss.winLine : boss.loseLine) + '”';
+    $('resEnding').classList.toggle('hidden', !(won && last));
     var items = [
       ['경기 시간', fmtTime(res.time), isBest],
       ['퍼펙트 회피', st.perfects + '회'],
-      ['최대 콤보', st.maxCombo + '연타'],
-      ['맞은 횟수', st.hitsTaken + '회']
+      ['카운터 · 선제', st.counters + ' · ' + st.interrupts + '회'],
+      [res.god ? '받은 데미지' : '맞은 횟수', res.god ? st.damageTaken : st.hitsTaken + '회']
     ];
     $('resStats').innerHTML = items.map(function (it) {
       return '<div' + (it[2] ? ' class="best"' : '') + '><dt>' + it[0] + '</dt><dd>' + it[1] + '</dd></div>';
     }).join('');
-    $('resTip').textContent = res.outcome === 'win' ? nextTip(res) : loseTip(st);
-    $('btnAgain').textContent = res.outcome === 'win' ? '한 판 더' : '재도전';
-    $('btnNext').disabled = res.outcome !== 'win';
+    $('resTip').textContent = won ? (last ? '' : nextTip(res)) : loseTip(st);
+    $('btnAgain').textContent = won ? '한 판 더' : '재도전';
+    var next = BOSSES[boss.order];
+    $('btnNext').textContent = next ? '다음: ' + next.rank + ' ' + next.name : '조직도';
+    $('btnNext').disabled = !!next && !(won || isUnlocked(next));
     show('scrResult');
   }
 
   function loseTip(st) {
+    if (st.trapped >= 2) return '팁: 팔을 젖혔다가 멈칫하면 페이크예요. 끝까지 보고 움직이세요.';
     if (st.punchesBlocked > st.punchesLanded) return '팁: 가드 중인 상대는 잽이 막혀요. 먼저 피하고, 빈틈에 때리세요.';
-    if (st.dodges < 3) return '팁: 주먹을 당기는 게 보이면 아래 칸을 탭해서 피하세요.';
+    if (st.dodges < 3) return '팁: 주먹을 당기는 게 보이면 반대쪽 아래 칸을 탭해서 피하세요.';
     if (st.perfects === 0) return '팁: 주먹이 닿기 직전에 피하면 퍼펙트! 빈틈이 훨씬 길어져요.';
-    return '팁: 팔을 크게 젖히면 훅이에요. 반대쪽으로 피해야 해요.';
+    return '팁: 왼쪽 주먹은 오른쪽으로, 오른쪽 주먹은 왼쪽으로 피하세요.';
   }
   function nextTip(res) {
-    if (res.stats.perfects === 0) return '다음엔 퍼펙트 회피에 도전해 보세요. 데미지가 1.5배예요.';
-    if (res.stats.hooksLanded === 0) return '빈틈에 공격존을 꾹 눌렀다 떼면 강력한 훅이 나가요.';
-    return '사원 승진 완료! 주임 박잔소리는 다음 단계에서 만나요.';
+    var st = res.stats;
+    if (st.counters === 0) return '피한 뒤 주먹이 왔던 쪽 손으로 치면 카운터 1.4배예요.';
+    if (st.perfects === 0) return '다음엔 퍼펙트 회피에 도전해 보세요. 데미지가 1.5배예요.';
+    if (st.interrupts === 0 && boss.interrupt !== false) return '훅을 젖히는 순간 그쪽을 먼저 치면 선제 공격이 돼요.';
+    if (st.hooksLanded === 0) return '빈틈에 공격 칸을 꾹 눌렀다 떼면 강력한 훅이 나가요.';
+    return boss.rank + ' 승진 완료!';
   }
 
   // ---------------------------------------------------------------------
   // 상단 HUD
   // ---------------------------------------------------------------------
-  var lastHp = { me: 1, foe: 1 };
+  var lastHp = { me: -1, foe: -1 };
   var meFill = document.querySelector('.me .fill'), meGhost = document.querySelector('.me .ghost');
   var foeFill = document.querySelector('.foe .fill'), foeGhost = document.querySelector('.foe .ghost');
   var timerEl = $('timer');
@@ -430,7 +509,12 @@
   }
 
   // 개발용: 브라우저 콘솔에서 ToesaPunch.combat 으로 전투 상태 확인 가능
-  window.ToesaPunch = { get combat() { return combat; }, get phase() { return phase; } };
+  window.ToesaPunch = {
+    get combat() { return combat; },
+    get phase() { return phase; },
+    get boss() { return boss; },
+    fight: function (order) { goIntro(BOSSES[order - 1]); }
+  };
 
   goTitle();
   requestAnimationFrame(frame);

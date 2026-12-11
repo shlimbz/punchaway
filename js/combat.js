@@ -6,7 +6,14 @@
  * 무슨 일이 일어났는지는 events 배열에 쌓이고, game.js 가 꺼내서
  * 효과음·글자 연출·화면 흔들림에 사용합니다.
  *
- * [플레이어 조작 규칙]
+ * [핵심 원리: 주먹이 온 반대로 피하고, 주먹이 온 쪽을 쳐라]
+ *   · 상대 주먹이 왼쪽에서 오면 → 오른쪽으로 회피 (잽·훅 모두)
+ *   · 피한 뒤 상대가 팔을 뻗어 '열린 쪽'(= 주먹이 왔던 쪽)을 그쪽 손으로 치면 카운터 보너스
+ *     → 오른쪽 엄지로 피하고, 쉬고 있던 왼쪽 엄지로 바로 반격하는 흐름
+ *   · 선제 공격: 상대가 훅을 치려고 팔을 크게 젖히는 순간, 젖힌 쪽을 그쪽 손으로 치면
+ *     공격을 끊고 휘청이게 만듦. 단, 너무 늦으면 맞고, 페이크에 속으면 역으로 맞음
+ *
+ * [플레이어 조작]
  *   공격존 짧게 탭        → 잽 (빠르고 약함)
  *   공격존 길게 눌렀다 떼기 → 훅 (느리지만 강함, 보스 가드를 깸)
  *   회피존 짧게 탭        → 그쪽으로 회피
@@ -32,11 +39,17 @@
     PERFECT_WINDOW: 0.2,  // 맞기 직전 이 시간 안에 회피하면 '퍼펙트'
     PERFECT_OPEN_MULT: 1.7, // 퍼펙트 회피 시 빈틈 시간 배율
     PERFECT_DMG_MULT: 1.5,  // 퍼펙트 빈틈에 때리면 데미지 배율
+    COUNTER_SIDE_MULT: 1.4, // 열린 쪽 손으로 반격하면 데미지 배율
     COMBO_BONUS: 1.3,     // 한 빈틈 안에서 3타째부터 데미지 배율
     HIT_STUN: 0.42,       // 플레이어가 맞으면 경직
-    COUNTER_HIT_MULT: 1.3, // 펀치 준비 중에 맞으면 추가 데미지
-    WRONG_SIDE_MULT: 1.2,  // 훅 쪽으로 피하면 추가 데미지
+    COUNTER_HIT_MULT: 1.3, // 펀치 중에 맞으면 추가 데미지
+    WRONG_SIDE_MULT: 1.2,  // 주먹 오는 쪽으로 피하면 추가 데미지
     GUARD_HOOK_MULT: 0.4,  // 훅을 가드하면 받는 데미지 비율
+
+    INTERRUPT_FROM: 0.15, // 선제 공격 가능 구간: 예고 시간의 15% ~
+    INTERRUPT_TO: 0.65,   //                     ~ 65% (늦으면 '늦었다')
+    INTERRUPT_STAGGER: 0.7, // 선제 공격 성공 시 휘청 시간
+    TRAP_TELL_SCALE: 0.4, // 페이크에 걸렸을 때 날아오는 잽 예고 배율
 
     STRIKE_TIME: 0.2,     // 보스 주먹이 뻗어 있는 시간 (연출)
     COMBO_GAP: 0.1,       // 콤보 사이 간격
@@ -50,41 +63,48 @@
     KO_DELAY: 2.2         // KO 후 결과 화면까지 대기
   };
 
+  /**
+   * @param boss  boss.js 의 보스 데이터
+   * @param opts  { rng, hints: 힌트 횟수, god: 체력 무한 }
+   */
   function Combat(boss, opts) {
     opts = opts || {};
     this.boss = boss;
     this.rng = opts.rng || Math.random;
+    this.god = !!opts.god;
     this.t = 0;
     this.timeLeft = CFG.MATCH_TIME;
     this.over = false;
     this.result = null;
     this.events = [];
-    this.hintsLeft = opts.hints != null ? opts.hints : (boss.hints || 0);
+    this.hintsLeft = opts.hints || 0;
     this.openHintsLeft = this.hintsLeft;
 
     this.player = {
       hp: CFG.PLAYER_HP, max: CFG.PLAYER_HP,
       state: 'idle', side: 'L', start: 0, dur: 0,
-      punch: null,           // { kind, side, impactAt, hit }
+      punch: null,           // { kind, side, impactAt, resolved }
       held: { atkL: null, atkR: null, defL: null, defR: null }, // 누른 시각
       buffer: null,          // 미리 눌러 둔 입력
-      flash: -9              // 맞은 시각 (빨간 깜빡임)
+      dodgeSuccess: false
     };
 
     this.enemy = {
       hp: boss.hp, max: boss.hp,
       state: 'idle', start: 0, dur: this._idleTime(1.4),
-      move: null, moveId: null,
+      move: null, moveId: null, delay: 0,
       queue: [],             // 남은 콤보 공격
       perfectOpen: false,
+      openSide: null,        // 빈틈에서 카운터 보너스를 받는 쪽
       comboHits: 0,          // 이번 빈틈에서 맞은 횟수
       blockedStreak: 0,      // 가드에 막힌 연속 횟수
       hurtAt: -9, blockAt: -9, hurtSide: 'L', hurtKind: 'jab'
     };
 
     this.stats = {
-      dodges: 0, perfects: 0, guards: 0, hitsTaken: 0,
-      punchesLanded: 0, punchesBlocked: 0, hooksLanded: 0, maxCombo: 0
+      dodges: 0, perfects: 0, guards: 0, hitsTaken: 0, damageTaken: 0,
+      punchesLanded: 0, punchesBlocked: 0, hooksLanded: 0, maxCombo: 0,
+      counters: 0, interrupts: 0, trapped: 0
     };
     this._koAt = null;
   }
@@ -118,6 +138,14 @@
     return ph[ph.length - 1];
   };
 
+  /** 보스 기술 중 kind·side 가 맞는 첫 번째 기술 id */
+  P._findMove = function (kind, side) {
+    var mv = this.boss.moves;
+    for (var id in mv) if (mv[id].kind === kind && mv[id].side === side) return id;
+    for (var id2 in mv) if (mv[id2].kind === kind) return id2;
+    return null;
+  };
+
   // ======================================================================
   // 입력 처리
   // ======================================================================
@@ -130,7 +158,7 @@
     if (p.held[key] != null) return; // 이미 누르고 있음
     p.held[key] = this.t;
 
-    if (p.state === 'ko') return;
+    if (p.state === 'ko' || this._koAt != null) return;
 
     // 훅을 모으던 중에도 회피는 바로 가능 (충전 취소)
     if (this._canAct() || (p.state === 'charge' && kind === 'def')) {
@@ -229,7 +257,7 @@
     switch (p.state) {
       case 'dodge':
         // 계속 누르고 있으면 가드로 전환
-        if (p.held['def' + p.side] != null && el >= CFG.GUARD_HOLD) {
+        if (!p.dodgeSuccess && p.held['def' + p.side] != null && el >= CFG.GUARD_HOLD) {
           this._setPlayer('guard', p.side);
           this._emit('guardStart', {});
         } else if (el >= p.dur) {
@@ -247,7 +275,7 @@
           p.punch.resolved = true;
           this._resolvePlayerPunch(p.punch);
         }
-        if (el >= p.dur) { p.punch = null; this._setPlayer('idle', p.side); }
+        if (p.state === 'punch' && el >= p.dur) { p.punch = null; this._setPlayer('idle', p.side); }
         break;
       case 'guard':
         if (p.held['def' + p.side] == null) this._setPlayer('idle', p.side);
@@ -255,7 +283,7 @@
     }
 
     // 선입력 실행
-    if (p.buffer && this._canAct()) {
+    if (p.buffer && this._canAct() && this._koAt == null) {
       var b = p.buffer;
       p.buffer = null;
       if (t - b.at <= CFG.BUFFER + 0.6) { // 너무 오래된 입력은 버림
@@ -307,14 +335,13 @@
       case 'open':
       case 'stagger':
         if (el >= e.dur) {
-          if (e.state === 'stagger') {
-            // 가드가 깨진 뒤에는 화가 나서 바로 반격
-            this._nextAttack(0.8);
-          } else {
-            this._setEnemy('idle', this._idleTime(0.8));
-          }
+          var wasStagger = e.state === 'stagger';
           e.comboHits = 0;
           e.perfectOpen = false;
+          e.openSide = null;
+          // 휘청인 뒤에는 화가 나서 바로 반격
+          if (wasStagger) this._nextAttack(0.8);
+          else this._setEnemy('idle', this._idleTime(0.8));
         }
         break;
     }
@@ -347,17 +374,22 @@
     var mv = this.boss.moves[moveId];
     var speed = this._phase().speed;
     var tell = mv.tell * speed * (tellScale || 1);
-    if (isFollowUp) tell = Math.max(CFG.COMBO_TELL_MIN, tell * CFG.COMBO_TELL_SCALE);
+    if (isFollowUp) tell = Math.max(this.boss.comboTellMin || CFG.COMBO_TELL_MIN, tell * CFG.COMBO_TELL_SCALE);
+    // 시간차 공격: 다 젖힌 자세로 잠깐 멈췄다가 침
+    var delay = mv.delay ? mv.delay * (0.6 + 0.8 * this.rng()) : 0;
     e.move = mv;
     e.moveId = moveId;
-    this._setEnemy('tell', tell);
-    this._emit('tell', { kind: mv.kind, side: mv.side, dur: tell, combo: isFollowUp || e.queue.length > 0 });
+    e.delay = delay;
+    this._setEnemy('tell', tell + delay);
+    this._emit('tell', {
+      kind: mv.kind, side: mv.side, dur: tell + delay, delay: delay,
+      combo: isFollowUp || e.queue.length > 0
+    });
 
     // 튜토리얼 힌트: 어디를 눌러야 하는지 (페이크 제외)
     if (this.hintsLeft > 0 && mv.kind !== 'feint') {
       this.hintsLeft--;
-      var zone = mv.kind === 'jab' ? 'defAny' : (mv.side === 'L' ? 'defR' : 'defL');
-      this._emit('hint', { zone: zone, kind: mv.kind, dur: tell });
+      this._emit('hint', { zone: mv.side === 'L' ? 'defR' : 'defL', kind: mv.kind, dur: tell + delay });
     }
   };
 
@@ -367,8 +399,7 @@
     var outcome, dmg = 0, perfect = false;
 
     if (p.state === 'dodge') {
-      var ok = mv.kind === 'jab' || p.side !== mv.side;
-      if (ok) {
+      if (p.side !== mv.side) {
         outcome = 'dodged';
         perfect = (t - p.start) <= CFG.PERFECT_WINDOW;
       } else {
@@ -398,22 +429,23 @@
     } else if (outcome === 'guarded') {
       this.stats.guards++;
       this._emit('guard', { dmg: dmg, kind: mv.kind });
-      this._damagePlayer(dmg, false);
+      this._damagePlayer(dmg);
     } else {
       this.stats.hitsTaken++;
       var wrongSide = p.state === 'dodge';
       // 맞으면 하던 동작이 끊김
       p.punch = null;
       this._setPlayer('hit', mv.side, CFG.HIT_STUN);
-      p.flash = t;
       this._emit('playerHit', { dmg: dmg, kind: mv.kind, side: mv.side, wrongSide: wrongSide });
-      this._damagePlayer(dmg, true);
+      this._damagePlayer(dmg);
     }
   };
 
-  P._damagePlayer = function (dmg, isHit) {
+  P._damagePlayer = function (dmg) {
     var p = this.player;
     if (dmg <= 0) return;
+    this.stats.damageTaken += dmg;
+    if (this.god) return; // 테스트용 체력 무한
     p.hp = Math.max(0, p.hp - dmg);
     if (p.hp <= 0 && this._koAt == null) {
       this._setPlayer('ko');
@@ -431,13 +463,14 @@
     }
     if (e.lastOutcome === 'dodged') {
       e.perfectOpen = e.lastPerfect;
+      e.openSide = e.move.side; // 주먹을 뻗은 쪽이 열림
       e.comboHits = 0;
       var dur = e.move.recover * (e.lastPerfect ? CFG.PERFECT_OPEN_MULT : 1);
       this._setEnemy('open', dur);
-      this._emit('open', { perfect: e.lastPerfect, dur: dur });
+      this._emit('open', { perfect: e.lastPerfect, dur: dur, side: e.openSide });
       if (this.openHintsLeft > 0) {
         this.openHintsLeft--;
-        this._emit('hint', { zone: 'atkAny', dur: Math.min(dur, 0.9) });
+        this._emit('hint', { zone: 'atk' + e.openSide, dur: Math.min(dur, 0.9) });
       }
     } else if (e.lastOutcome === 'guarded') {
       this._setEnemy('recover', CFG.RECOVER_AFTER_GUARD);
@@ -446,57 +479,112 @@
     }
   };
 
+  /** 보스에게 데미지 (맷집 반영) */
+  P._hurtEnemy = function (base, side, kind) {
+    var e = this.enemy;
+    var dmg = Math.max(1, Math.round(base * (this.boss.armor || 1)));
+    e.hp = Math.max(0, e.hp - dmg);
+    e.hurtAt = this.t; e.hurtSide = side; e.hurtKind = kind;
+    e.blockedStreak = 0;
+    this.stats.punchesLanded++;
+    if (kind === 'hook') this.stats.hooksLanded++;
+    return dmg;
+  };
+
+  P._checkEnemyKo = function () {
+    if (this.enemy.hp <= 0 && this._koAt == null) {
+      this._setEnemy('ko');
+      this._ko('win');
+      return true;
+    }
+    return false;
+  };
+
   // ---- 플레이어 펀치가 도착한 순간의 판정 --------------------------------
   P._resolvePlayerPunch = function (pu) {
-    var e = this.enemy, t = this.t;
+    var e = this.enemy;
     if (this._koAt != null) return;
     var c = pu.kind === 'hook' ? CFG.HOOK : CFG.JAB;
+    var dmg;
 
+    // 1) 빈틈 (회피 후 / 휘청임): 데미지
     if (e.state === 'open' || e.state === 'stagger') {
       e.comboHits++;
       var mult = 1;
+      var counter = e.openSide != null && pu.side === e.openSide;
       if (e.perfectOpen) mult *= CFG.PERFECT_DMG_MULT;
+      if (counter) { mult *= CFG.COUNTER_SIDE_MULT; this.stats.counters++; }
       if (e.comboHits >= 3) mult *= CFG.COMBO_BONUS;
-      var dmg = Math.round(c.dmg * mult);
-      e.hp = Math.max(0, e.hp - dmg);
-      e.hurtAt = t; e.hurtSide = pu.side; e.hurtKind = pu.kind;
-      e.blockedStreak = 0;
-      this.stats.punchesLanded++;
-      if (pu.kind === 'hook') this.stats.hooksLanded++;
+      dmg = this._hurtEnemy(c.dmg * mult, pu.side, pu.kind);
       if (e.comboHits > this.stats.maxCombo) this.stats.maxCombo = e.comboHits;
       this._emit('enemyHit', {
         dmg: dmg, kind: pu.kind, side: pu.side,
-        combo: e.comboHits, perfect: e.perfectOpen
+        combo: e.comboHits, perfect: e.perfectOpen, counter: counter
       });
-      if (e.hp <= 0) { this._setEnemy('ko'); this._ko('win'); }
+      this._checkEnemyKo();
       return;
     }
 
-    if (e.state === 'idle' || e.state === 'recover' || e.state === 'between' ||
-        e.state === 'tell' || e.state === 'feintBack') {
-      var guarding = e.state !== 'tell' && e.state !== 'feintBack';
-      if (pu.kind === 'hook' && guarding && e.state !== 'between') {
-        // 훅으로 가드 깨기
-        var gdmg = 3;
-        e.hp = Math.max(0, e.hp - gdmg);
-        e.hurtAt = t; e.hurtSide = pu.side; e.hurtKind = 'hook';
-        e.blockedStreak = 0;
-        e.comboHits = 0;
-        e.perfectOpen = false;
-        this.stats.punchesLanded++;
-        this._setEnemy('stagger', CFG.STAGGER_TIME);
-        this._emit('guardBreak', { dmg: gdmg, side: pu.side });
-        if (e.hp <= 0) { this._setEnemy('ko'); this._ko('win'); }
+    // 2) 공격 예고 중: 선제 공격 / 페이크 함정 / 늦음
+    if (e.state === 'tell') {
+      var mv = e.move;
+      var windup = e.dur - e.delay;                 // 젖히는 데 걸리는 시간
+      var frac = (this.t - e.start) / Math.max(0.01, windup);
+      if (mv.kind === 'feint') {
+        // 페이크에 속음: 막히고 반대쪽에서 빠른 잽
+        e.blockAt = this.t;
+        this.stats.trapped++;
+        this.stats.punchesBlocked++;
+        var trap = this._findMove('jab', mv.side === 'L' ? 'R' : 'L');
+        e.queue = [];
+        this._emit('trapped', { side: pu.side });
+        if (trap) this._beginTell(trap, false, CFG.TRAP_TELL_SCALE);
         return;
       }
-      e.blockAt = t;
+      var canInterrupt = mv.kind === 'hook' && mv.interrupt !== false && this.boss.interrupt !== false;
+      if (canInterrupt && pu.side === mv.side && frac >= CFG.INTERRUPT_FROM && frac <= CFG.INTERRUPT_TO) {
+        // 선제 공격 성공!
+        dmg = this._hurtEnemy(c.dmg, pu.side, pu.kind);
+        e.queue = [];
+        e.comboHits = 1;
+        e.perfectOpen = false;
+        e.openSide = null;
+        this.stats.interrupts++;
+        this._setEnemy('stagger', CFG.INTERRUPT_STAGGER);
+        this._emit('interrupt', { dmg: dmg, side: pu.side, kind: pu.kind });
+        this._checkEnemyKo();
+        return;
+      }
+      e.blockAt = this.t;
+      this.stats.punchesBlocked++;
+      var why = !canInterrupt ? (mv.kind === 'hook' ? 'armor' : 'guard')
+        : pu.side !== mv.side ? 'wrongHand' : frac > CFG.INTERRUPT_TO ? 'late' : 'early';
+      this._emit('blocked', { kind: pu.kind, side: pu.side, during: 'tell', why: why });
+      return;
+    }
+
+    // 3) 가드 중 (대기·정비·콤보 사이·페이크 후)
+    if (e.state === 'idle' || e.state === 'recover' || e.state === 'between' || e.state === 'feintBack') {
+      if (pu.kind === 'hook' && e.state !== 'between') {
+        // 훅으로 가드 깨기
+        dmg = this._hurtEnemy(3, pu.side, 'hook');
+        e.comboHits = 0;
+        e.perfectOpen = false;
+        e.openSide = null;
+        e.queue = [];
+        this._setEnemy('stagger', CFG.STAGGER_TIME);
+        this._emit('guardBreak', { dmg: dmg, side: pu.side });
+        this._checkEnemyKo();
+        return;
+      }
+      e.blockAt = this.t;
       e.blockedStreak++;
       this.stats.punchesBlocked++;
-      this._emit('blocked', { kind: pu.kind, side: pu.side });
+      this._emit('blocked', { kind: pu.kind, side: pu.side, during: 'guard' });
 
       // 연타 응징
       var an = this.boss.annoyed;
-      if (an && e.blockedStreak >= an.after && guarding) {
+      if (an && e.blockedStreak >= an.after && e.state !== 'between') {
         e.blockedStreak = 0;
         e.queue = [];
         this._emit('annoyed', {});
@@ -505,7 +593,7 @@
       return;
     }
 
-    // 보스가 공격 중(strike)이면 헛손질
+    // 4) 보스가 주먹을 뻗고 있으면 헛손질
     this._emit('whiff', { kind: pu.kind, side: pu.side });
   };
 
@@ -516,7 +604,7 @@
       outcome: outcome, by: 'ko',
       time: CFG.MATCH_TIME - this.timeLeft,
       playerHp: this.player.hp, enemyHp: this.enemy.hp,
-      stats: this.stats
+      stats: this.stats, god: this.god
     };
     this.player.buffer = null;
     this._emit('ko', { outcome: outcome });
@@ -531,7 +619,7 @@
       outcome: outcome, by: 'time',
       time: CFG.MATCH_TIME,
       playerHp: this.player.hp, enemyHp: this.enemy.hp,
-      stats: this.stats
+      stats: this.stats, god: this.god
     };
     this._emit('timeUp', { outcome: outcome });
     this._emit('matchOver', { result: this.result });
