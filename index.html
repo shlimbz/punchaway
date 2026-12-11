@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>퇴사 펀치!</title>
+<meta name="claude:search" content="퇴사 펀치는 신입사원 강아지가 회사 상사를 복싱으로 이겨 승진하는 모바일 세로형 3D 복싱 게임입니다. 화면 아래를 네 칸으로 나눠 위쪽은 잽과 훅, 아래쪽은 회피와 가드로 싸우며, 상대의 예고 동작을 보고 피한 뒤 반격합니다. 파스텔 톤의 아기자기한 3D 사무실 링에서 펀치아웃 같은 패턴 공략형 아케이드 게임입니다.">
+<meta name="theme-color" content="#fff4dc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== 위쪽: 3D 링 + 상단 정보 ===== -->
+  <section id="stage">
+    <canvas id="view" aria-label="복싱 링"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="plate me">
+        <div class="who"><span class="rank">신입</span>나신입</div>
+        <div class="bar"><i class="ghost"></i><i class="fill"></i></div>
+      </div>
+      <div class="clock">
+        <b id="timer">3:00</b>
+        <button id="pauseBtn" aria-label="일시정지">Ⅱ</button>
+      </div>
+      <div class="plate foe">
+        <div class="who"><span class="rank" id="foeRank">사원</span><span id="foeName">김대충</span></div>
+        <div class="bar"><i class="ghost"></i><i class="fill"></i></div>
+      </div>
+    </div>
+
+    <div id="tellMark" class="tell-mark"></div>
+    <div id="callouts"></div>
+    <div id="hurt"></div>
+    <div id="loading">링을 설치하는 중…</div>
+  </section>
+
+  <!-- ===== 아래쪽: 4분할 터치 조작판 ===== -->
+  <section id="pad" aria-label="조작판">
+    <div class="zone atk" data-zone="atkL"><b>왼손</b><small>탭 잽 · 꾹 훅</small></div>
+    <div class="zone atk" data-zone="atkR"><b>오른손</b><small>탭 잽 · 꾹 훅</small></div>
+    <div class="zone def" data-zone="defL"><b>← 피하기</b><small>탭 회피 · 꾹 가드</small></div>
+    <div class="zone def" data-zone="defR"><b>피하기 →</b><small>탭 회피 · 꾹 가드</small></div>
+    <div id="hintText"></div>
+  </section>
+
+  <!-- ===== 타이틀 ===== -->
+  <div class="screen" id="scrTitle">
+    <div class="sheet title-sheet">
+      <p class="company">주식회사 갑질컴퍼니</p>
+      <h1>퇴사 펀치!</h1>
+      <p class="tag">사원부터 사장까지, 주먹으로 승진하라</p>
+      <button class="btn big" id="btnStart">출근하기</button>
+      <div class="row">
+        <button class="btn" id="btnHow">조작법</button>
+        <button class="btn" id="btnOrg">조직도</button>
+        <button class="btn icon" id="btnSound" aria-label="소리 켜고 끄기">소리 켬</button>
+      </div>
+      <p class="pc-keys">PC: Q·E 펀치 / A·D 회피 (꾹 = 훅·가드)</p>
+    </div>
+  </div>
+
+  <!-- ===== 조작법 ===== -->
+  <div class="screen hidden" id="scrHow">
+    <div class="sheet">
+      <h2>이렇게 싸워요</h2>
+      <div class="how-pad">
+        <div class="hz atk"><b>왼손</b>탭 = 잽<br>꾹 눌렀다 떼기 = 훅</div>
+        <div class="hz atk"><b>오른손</b>탭 = 잽<br>꾹 눌렀다 떼기 = 훅</div>
+        <div class="hz def"><b>왼쪽</b>탭 = 회피<br>꾹 누르기 = 가드</div>
+        <div class="hz def"><b>오른쪽</b>탭 = 회피<br>꾹 누르기 = 가드</div>
+      </div>
+      <table class="rules">
+        <tr><th>상대 공격</th><th>예고</th><th>막는 법</th></tr>
+        <tr><td>잽</td><td>주먹을 살짝 당김</td><td>아무 쪽 회피 · 가드하면 0</td></tr>
+        <tr><td>훅</td><td>팔을 크게 젖힘</td><td><b>반대쪽</b>으로 회피 · 가드는 일부 데미지</td></tr>
+        <tr><td>페이크</td><td>훅처럼 보임</td><td>먼저 피하면 손해</td></tr>
+      </table>
+      <ul class="tips">
+        <li>피한 직후 상대가 <b>빈틈</b>을 보여요. 그때 때리세요!</li>
+        <li>맞기 직전에 피하면 <b>퍼펙트</b>: 빈틈이 더 길고 데미지 1.5배.</li>
+        <li>가드 중인 상대는 잽이 막혀요. <b>훅은 가드를 깹니다.</b></li>
+        <li>무작정 연타하면 상대가 짜증 내며 반격해요.</li>
+      </ul>
+      <button class="btn big" data-close>알겠어요</button>
+    </div>
+  </div>
+
+  <!-- ===== 조직도 (기록) ===== -->
+  <div class="screen hidden" id="scrOrg">
+    <div class="sheet">
+      <h2>갑질컴퍼니 조직도</h2>
+      <ol class="org" id="orgList"></ol>
+      <div class="row">
+        <button class="btn big" data-close>닫기</button>
+      </div>
+      <button class="link" id="btnReset">기록 초기화</button>
+    </div>
+  </div>
+
+  <!-- ===== 대진 소개 ===== -->
+  <div class="screen hidden vs" id="scrVs">
+    <div class="sheet">
+      <p class="round">승진 심사 1차</p>
+      <div class="versus">
+        <div><span class="r">신입</span><b>나신입</b></div>
+        <em>VS</em>
+        <div><span class="r" id="vsRank">사원</span><b id="vsName">김대충</b></div>
+      </div>
+      <p class="bubble" id="vsLine">…</p>
+      <p class="meta" id="vsMeta"></p>
+      <button class="btn big" id="btnFight">링에 오르기</button>
+    </div>
+  </div>
+
+  <!-- ===== 일시정지 ===== -->
+  <div class="screen hidden" id="scrPause">
+    <div class="sheet small">
+      <h2>잠깐 휴식</h2>
+      <button class="btn big" id="btnResume">계속하기</button>
+      <div class="row">
+        <button class="btn" id="btnRetry">다시 시작</button>
+        <button class="btn" id="btnQuit">타이틀로</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 결과 ===== -->
+  <div class="screen hidden" id="scrResult">
+    <div class="sheet">
+      <p class="round" id="resKicker">결과</p>
+      <h2 id="resTitle">KO 승!</h2>
+      <div class="nameplate hidden" id="resPlate"><span>사원</span>명패 획득</div>
+      <p class="bubble" id="resLine"></p>
+      <dl class="stats" id="resStats"></dl>
+      <p class="tip" id="resTip"></p>
+      <button class="btn big" id="btnAgain">다시 하기</button>
+      <div class="row">
+        <button class="btn" id="btnNext">다음 상대</button>
+        <button class="btn" id="btnHome">타이틀로</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 3D 엔진 (Three.js r128) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- 게임 코드: 순서 중요 -->
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/boss.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/input.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
