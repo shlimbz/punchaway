@@ -43,7 +43,9 @@
   var stage = $('stage');
   function resize() {
     var r = stage.getBoundingClientRect();
-    renderer.resize(Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height)));
+    var vh = renderer.resize(Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height)));
+    // 보스가 보이는 영역 높이를 CSS에 알려 줌 (글자 연출·조작판 크기 계산용)
+    $('app').style.setProperty('--view-h', vh + 'px');
   }
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
   window.addEventListener('resize', resize);
@@ -53,13 +55,12 @@
   // ---------------------------------------------------------------------
   // 입력 연결
   // ---------------------------------------------------------------------
+  function live() { return combat && phase === 'fight' && !paused; }
   var input = new window.Input($('pad'), {
-    press: function (kind, side) {
-      if (combat && phase === 'fight' && !paused) combat.press(kind, side);
-    },
-    release: function (kind, side) {
-      if (combat && phase === 'fight') combat.release(kind, side);
-    }
+    tap: function (side) { if (live()) combat.tap(side); },         // 잽·스트레이트·어퍼컷
+    swipe: function (side) { if (live()) combat.swipe(side); },     // 훅
+    press: function (side) { if (live()) combat.press('def', side); },   // 회피 / 가드 시작
+    release: function (side) { if (combat && phase === 'fight') combat.release('def', side); }
   });
 
   // ---------------------------------------------------------------------
@@ -295,8 +296,8 @@
     var msg = {
       defL: what + '왼쪽으로 피하기',
       defR: what + '오른쪽으로 피하기',
-      atkL: '왼손으로 카운터!',
-      atkR: '오른손으로 카운터!'
+      atkL: '왼손 바로 탭! 어퍼컷',
+      atkR: '오른손 바로 탭! 어퍼컷'
     }[ev.zone];
     hintText.textContent = msg || '';
     hintText.classList.add('show');
@@ -349,11 +350,11 @@
         break;
       case 'open': if (ev.perfect) flash('빈틈!', 'small perfect', 60); break;
       case 'enemyHit':
-        S.play(ev.kind === 'hook' ? 'hook' : 'jab');
-        var label = ev.counter ? '카운터 -' + ev.dmg : '-' + ev.dmg;
-        if (ev.combo >= 3) label = ev.combo + '콤보 ' + label;
-        flash(label, 'dmg');
-        buzz(10);
+        S.play(ev.kind === 'jab' ? 'jab' : ev.kind === 'upper' ? 'upper' : 'hook');
+        var name = { jab: '', straight: '스트레이트 ', hook: '훅 ', upper: '어퍼컷! ' }[ev.kind] || '';
+        flash(name + '-' + ev.dmg, 'dmg' + (ev.counter ? ' counter' : ''));
+        if (ev.kind === 'upper') flash('어퍼컷!', 'perfect', 44);
+        buzz(ev.kind === 'jab' ? 10 : 25);
         break;
       case 'interrupt':
         hideTell();
@@ -428,7 +429,7 @@
     var items = [
       ['경기 시간', fmtTime(res.time), isBest],
       ['퍼펙트 회피', st.perfects + '회'],
-      ['카운터 · 선제', st.counters + ' · ' + st.interrupts + '회'],
+      ['어퍼컷 · 스트레이트', st.uppers + ' · ' + st.straights + '회'],
       [res.god ? '받은 데미지' : '맞은 횟수', res.god ? st.damageTaken : st.hitsTaken + '회']
     ];
     $('resStats').innerHTML = items.map(function (it) {
@@ -451,10 +452,12 @@
   }
   function nextTip(res) {
     var st = res.stats;
+    if (st.uppers === 0) return '피하자마자 바로 탭하면 가장 센 어퍼컷이 나가요.';
     if (st.counters === 0) return '피한 뒤 주먹이 왔던 쪽 손으로 치면 카운터 1.4배예요.';
+    if (st.straights === 0) return '빈틈에 리듬 맞춰 탭탭탭 하면 3타째가 스트레이트(2배)예요.';
     if (st.perfects === 0) return '다음엔 퍼펙트 회피에 도전해 보세요. 데미지가 1.5배예요.';
-    if (st.interrupts === 0 && boss.interrupt !== false) return '훅을 젖히는 순간 그쪽을 먼저 치면 선제 공격이 돼요.';
-    if (st.hooksLanded === 0) return '빈틈에 공격 칸을 꾹 눌렀다 떼면 강력한 훅이 나가요.';
+    if (st.interrupts === 0 && boss.interrupt !== false) return '훅을 젖히는 순간 그쪽 손으로 먼저 치면 선제 공격이 돼요.';
+    if (st.hooksLanded === 0) return '공격 칸을 바깥으로 밀면 훅. 빈틈 마지막 한 방으로 좋아요.';
     return boss.rank + ' 승진 완료!';
   }
 

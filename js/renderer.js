@@ -591,12 +591,20 @@
     this.scene.add(this.boss.root);
   };
 
+  /**
+   * 화면 크기 맞추기. 3D는 화면 전체에 그리지만, 구도는 위쪽 정사각형 영역
+   * (보스가 보이는 곳)을 기준으로 잡고 아래로는 그대로 연장합니다.
+   * 아래쪽에는 반투명 조작판이 올라가므로 보스가 손가락에 가리지 않아요.
+   * @return 보스가 보이는 위쪽 영역의 높이(px)
+   */
   R.resize = function (w, h) {
     this.gl.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    // 화면이 좁으면 조금 뒤로 물러나서 보스가 잘리지 않게
-    this.camera.fov = w / h < 0.85 ? 46 : 40;
-    this.camera.updateProjectionMatrix();
+    var vh = Math.min(h, Math.round(w * 1.08));
+    var cam = this.camera;
+    cam.fov = w / vh < 0.85 ? 46 : 40;
+    cam.setViewOffset(w, vh, 0, 0, w, h); // aspect 와 투영을 함께 갱신
+    this.viewH = vh;
+    return vh;
   };
 
   R.shake = function (amt) { this.shakeAmt = Math.max(this.shakeAmt, amt); };
@@ -623,8 +631,9 @@
       case 'enemyHit':
         b.flash = 0.9;
         b.flashColor.setRGB(1, 1, 1);
-        this.burst(new V3(ev.side === 'L' ? -0.15 : 0.15, 1.95, 0.6), ev.kind === 'hook' ? 9 : 5, ev.kind === 'hook' ? 3 : 2);
-        this.shake(ev.kind === 'hook' ? 0.12 : 0.05);
+        var big = ev.kind !== 'jab';
+        this.burst(new V3(ev.side === 'L' ? -0.15 : 0.15, ev.kind === 'upper' ? 1.8 : 1.95, 0.6), big ? 9 : 5, big ? 3 : 2);
+        this.shake(ev.kind === 'upper' ? 0.16 : big ? 0.1 : 0.05);
         this.cheer = 1;
         break;
       case 'interrupt':
@@ -781,7 +790,8 @@
       var hp = 1 - hurt / 0.3;
       var hs = e.hurtSide === 'L' ? 1 : -1;
       tg.headTilt += hs * 0.5 * hp;
-      tg.headNod -= 0.35 * hp;
+      tg.headNod -= (e.hurtKind === 'upper' ? 0.7 : 0.35) * hp;
+      if (e.hurtKind === 'upper') tg.y += 0.12 * hp;
       tg.z -= (e.hurtKind === 'hook' ? 0.25 : 0.12) * hp;
       tg.twist += hs * 0.25 * hp;
       tg.eye = 0.05; tg.mouth = 1;
@@ -841,34 +851,36 @@
         tg.y = -0.06; tg.bend = 0.18;
         k = 35;
         break;
-      case 'charge':
-        var ch = clamp01(el / Combat.CFG.CHARGE_FULL);
-        var jit = ch >= 1 ? Math.sin(t * 70) * 0.015 : 0;
-        var gl = new V3(s * (0.4 + 0.15 * ch) + jit, 0.5 - 0.08 * ch, 0.05 + 0.1 * ch);
-        if (s < 0) tg.gL.copy(gl); else tg.gR.copy(gl);
-        tg.twist = -s * 0.35 * ch;
-        tg.lean = s * 0.06 * ch;
-        glow[s < 0 ? 0 : 1] = el >= Combat.CFG.HOOK_HOLD ? 0.35 + 0.25 * Math.sin(t * 20) : 0.15 * ch;
-        k = 25;
-        break;
       case 'punch':
         var pu = pl.punch;
         if (pu) {
-          var hook = pu.kind === 'hook';
-          var tot = pl.dur;
-          var hit = hook ? Combat.CFG.HOOK.windup : Combat.CFG.JAB.windup;
+          var spec = Combat.CFG.PUNCH[pu.kind];
+          var tot = pl.dur, hit = spec.windup;
           var ext = el < hit ? easeOut(el / hit) : 1 - easeIn((el - hit) / (tot - hit));
-          var g2;
-          if (hook) {
+          var g2, lunge = 0.4;
+          if (pu.kind === 'hook') {
+            // 옆에서 크게 휘둘러 들어감
             var a = ext * Math.PI / 2;
             g2 = new V3(s * (0.55 - 0.65 * Math.sin(a)), 0.55 + 0.55 * ext, -0.1 - 0.95 * Math.sin(a));
             tg.twist = s * 0.45 * ext;
+            lunge = 0.55;
+          } else if (pu.kind === 'upper') {
+            // 낮은 자세에서 위로 올려침
+            g2 = new V3(s * (0.22 - 0.14 * ext), 0.2 + 1.05 * ext, -0.2 - 0.7 * ext);
+            tg.twist = s * 0.25 * ext;
+            tg.y = -0.12 * (1 - ext);
+            lunge = 0.5;
+          } else if (pu.kind === 'straight') {
+            // 몸통을 비틀며 곧게 뻗음
+            g2 = new V3(s * (0.26 - 0.22 * ext), 0.62 + 0.55 * ext, -0.32 - 0.95 * ext);
+            tg.twist = s * 0.4 * ext;
+            lunge = 0.55;
           } else {
             g2 = new V3(s * (0.26 - 0.16 * ext), 0.62 + 0.5 * ext, -0.32 - 0.75 * ext);
             tg.twist = s * 0.2 * ext;
           }
           if (s < 0) tg.gL.copy(g2); else tg.gR.copy(g2);
-          tg.z = -(hook ? 0.55 : 0.4) * ext;
+          tg.z = -lunge * ext;
           tg.bend = 0.15 * ext;
           k = 60;
         }

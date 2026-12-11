@@ -63,6 +63,7 @@
   var SFX = {
     jab:      function () { noise(0.08, 0.5, 1800); tone(180, 0.07, 'square', 0.15, 90); },
     hook:     function () { noise(0.16, 0.7, 1100); tone(140, 0.14, 'square', 0.22, 60); },
+    upper:    function () { noise(0.2, 0.8, 1500); tone(110, 0.2, 'square', 0.25, 330); tone(880, 0.1, 'square', 0.12, null, 0.06); },
     blocked:  function () { tone(520, 0.05, 'square', 0.12); tone(380, 0.06, 'square', 0.1, null, 0.03); },
     whoosh:   function () { noise(0.14, 0.18, 3200); },
     dodge:    function () { tone(660, 0.07, 'triangle', 0.18, 880); },

@@ -42,8 +42,8 @@
 
   <!-- ===== 아래쪽: 4분할 터치 조작판 ===== -->
   <section id="pad" aria-label="조작판">
-    <div class="zone atk" data-zone="atkL"><b>왼손</b><small>탭 잽 · 꾹 훅</small></div>
-    <div class="zone atk" data-zone="atkR"><b>오른손</b><small>탭 잽 · 꾹 훅</small></div>
+    <div class="zone atk" data-zone="atkL"><b>왼손</b><small>탭 잽 · ← 밀어 훅</small></div>
+    <div class="zone atk" data-zone="atkR"><b>오른손</b><small>탭 잽 · 밀어 훅 →</small></div>
     <div class="zone def" data-zone="defL"><b>← 피하기</b><small>탭 회피 · 꾹 가드</small></div>
     <div class="zone def" data-zone="defR"><b>피하기 →</b><small>탭 회피 · 꾹 가드</small></div>
     <div id="hintText"></div>
@@ -58,10 +58,10 @@
       <button class="btn big" id="btnStart">출근하기</button>
       <div class="row">
         <button class="btn" id="btnHow">조작법</button>
-        <button class="btn" id="btnTest">테스트 설정</button>
+        <button class="btn" id="btnTest">테스트</button>
         <button class="btn icon" id="btnSound" aria-label="소리 켜고 끄기">소리 켬</button>
       </div>
-      <p class="pc-keys">PC: Q·E 펀치 / A·D 회피 (꾹 = 훅·가드)</p>
+      <p class="pc-keys">PC: Q·E 잽 · Z·C 훅 · A·D 회피 (꾹 = 가드)</p>
     </div>
   </div>
 
@@ -70,22 +70,30 @@
     <div class="sheet">
       <h2>이렇게 싸워요</h2>
       <div class="how-pad">
-        <div class="hz atk"><b>왼손</b>탭 = 잽<br>꾹 눌렀다 떼기 = 훅</div>
-        <div class="hz atk"><b>오른손</b>탭 = 잽<br>꾹 눌렀다 떼기 = 훅</div>
+        <div class="hz atk"><b>왼손</b>탭 = 잽<br>바깥으로 밀기 = 훅</div>
+        <div class="hz atk"><b>오른손</b>탭 = 잽<br>바깥으로 밀기 = 훅</div>
         <div class="hz def"><b>왼쪽</b>탭 = 회피<br>꾹 누르기 = 가드</div>
         <div class="hz def"><b>오른쪽</b>탭 = 회피<br>꾹 누르기 = 가드</div>
       </div>
       <p class="rule-key">주먹이 온 <b>반대로 피하고</b>, 주먹이 온 <b>쪽을 쳐라</b></p>
+      <table class="rules moves">
+        <tr><th>내 기술</th><th>하는 법</th><th>특징</th></tr>
+        <tr><td>잽</td><td>탭</td><td>빠르고 약함</td></tr>
+        <tr><td>스트레이트</td><td>리듬 맞춰 탭탭탭</td><td>3타째가 2배</td></tr>
+        <tr><td>어퍼컷</td><td>피하자마자 바로 탭</td><td>가장 셈 (3배)</td></tr>
+        <tr><td>훅</td><td>바깥으로 밀기</td><td>2.5배, 가드를 깸<br>맞히면 상대가 밀려나 빈틈 끝</td></tr>
+      </table>
       <table class="rules">
         <tr><th>상대 공격</th><th>예고</th><th>막는 법</th></tr>
         <tr><td>잽 <em>!</em></td><td>주먹을 살짝 당김</td><td>반대쪽 회피 · 가드하면 0</td></tr>
-        <tr><td>훅 <em>!!</em></td><td>팔을 크게 젖힘</td><td>반대쪽 회피 · 가드는 40%<br>젖히는 순간 그쪽을 치면 <b>선제 공격</b></td></tr>
+        <tr><td>훅 <em>!!</em></td><td>팔을 크게 젖힘</td><td>반대쪽 회피 · 가드는 40%<br>젖히는 순간 그쪽 손으로 치면 <b>선제 공격</b></td></tr>
         <tr><td>페이크</td><td>훅처럼 보임</td><td>먼저 피하거나 치면 손해</td></tr>
         <tr><td>시간차</td><td>젖힌 채 부들부들</td><td>서두르지 말고 끝까지 보기</td></tr>
       </table>
       <ul class="tips">
         <li>왼쪽 주먹을 <b>오른쪽으로 피한 뒤 왼손으로</b> 치면 카운터(1.4배). 엄지 두 개가 번갈아 움직여요.</li>
         <li>맞기 직전에 피하면 <b>퍼펙트</b>: 빈틈이 더 길고 데미지 1.5배.</li>
+        <li>빈틈이 길면 <b>어퍼컷 → 잽 → 스트레이트 → 훅</b>으로 마무리해 보세요.</li>
         <li>가드 중인 상대는 잽이 막혀요. <b>훅은 가드를 깹니다.</b></li>
         <li>무작정 연타하면 상대가 짜증 내며 반격해요.</li>
       </ul>
