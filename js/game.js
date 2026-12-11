@@ -17,6 +17,8 @@
   var RANKS = window.PLAYER_RANKS;
   var Store = window.Storage;
   var boss = BOSSES[0];                 // 지금 상대
+  var style = Store.getSetting('style') === 'human' ? 'human' : 'animal'; // 캐릭터 버전
+  var tutorial = null;                  // 연수(튜토리얼) 진행 중이면 Tutorial 객체
   var combat = null;                    // 현재 전투
   var phase = 'title';                  // title | intro | countdown | fight | ending | result
   var paused = false;
@@ -33,7 +35,7 @@
   }
   try {
     renderer = new window.Renderer($('view'));
-    renderer.setBoss(boss);
+    renderer.setBoss(boss, style);
   } catch (e) {
     $('loading').textContent = '이 브라우저에서는 3D를 표시할 수 없어요. (WebGL 필요)';
     if (window.console) console.error(e);
@@ -60,18 +62,18 @@
   // ---------------------------------------------------------------------
   // 입력 연결
   // ---------------------------------------------------------------------
-  function live() { return combat && phase === 'fight' && !paused; }
+  function live() { return combat && (phase === 'fight' || phase === 'tutorial') && !paused; }
   var input = new window.Input($('pad'), {
     tap: function (side) { if (live()) combat.tap(side); },         // 잽·스트레이트·어퍼컷
     swipe: function (side) { if (live()) combat.swipe(side); },     // 훅
     press: function (side) { if (live()) combat.press('def', side); },   // 회피 / 가드 시작
-    release: function (side) { if (combat && phase === 'fight') combat.release('def', side); }
+    release: function (side) { if (combat && (phase === 'fight' || phase === 'tutorial')) combat.release('def', side); }
   });
 
   // ---------------------------------------------------------------------
   // 화면 전환
   // ---------------------------------------------------------------------
-  var SCREENS = ['scrTitle', 'scrHow', 'scrOrg', 'scrTest', 'scrVs', 'scrPause', 'scrResult'];
+  var SCREENS = ['scrTitle', 'scrTutDone', 'scrOrg', 'scrTest', 'scrVs', 'scrPause', 'scrResult'];
   function show(id) {
     SCREENS.forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
   }
@@ -91,22 +93,22 @@
     });
   }
 
-  var afterClose = null;  // 조작법 등을 닫은 뒤 이어서 할 일
   Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
     b.addEventListener('click', function () {
       window.Sound.play('tap');
-      if (afterClose) { var f = afterClose; afterClose = null; f(); }
-      else show('scrTitle');
+      show('scrTitle');
     });
   });
 
   click('btnStart', function () {
-    // 처음 하는 사람은 조작법부터
-    var played = BOSSES.some(function (b) { return Store.get(b.id).attempts > 0; });
-    if (!played) { afterClose = openOrg; show('scrHow'); }
+    // 처음이면 연수(튜토리얼)부터
+    if (!Store.getSetting('tutorialDone')) startTutorial();
     else openOrg();
   });
-  click('btnHow', function () { show('scrHow'); });
+  click('btnTut', startTutorial);
+  click('btnTutSkip', function () { endTutorial(true); });
+  click('btnTutGo', function () { goIntro(BOSSES[0]); });
+  click('btnTutAgain', startTutorial);
   click('btnTest', function () { syncTestOpts(); show('scrTest'); });
   click('btnSound', function () {
     soundOn = !soundOn;
@@ -118,7 +120,8 @@
   click('btnReset', function () {
     if (!resetArmed) { resetArmed = true; $('btnReset').textContent = '한 번 더 누르면 초기화돼요'; return; }
     resetArmed = false;
-    var keep = { sound: soundOn, unlockAll: Store.getSetting('unlockAll'), god: Store.getSetting('god'), hints: Store.getSetting('hints') };
+    var keep = { sound: soundOn, unlockAll: Store.getSetting('unlockAll'), god: Store.getSetting('god'),
+      hints: Store.getSetting('hints'), style: style, tutorialDone: Store.getSetting('tutorialDone') };
     Store.reset();
     for (var k in keep) Store.setSetting(k, keep[k]);
     $('btnReset').textContent = '기록이 초기화됐어요';
@@ -141,7 +144,20 @@
   var OPTS = { optUnlock: 'unlockAll', optGod: 'god', optHints: 'hints' };
   function syncTestOpts() {
     for (var id in OPTS) $(id).checked = !!Store.getSetting(OPTS[id]);
+    Array.prototype.forEach.call($('styleSeg').children, function (b) {
+      b.classList.toggle('on', b.getAttribute('data-style') === style);
+    });
   }
+  // 캐릭터 버전 바꾸기: 동물 ↔ 사람 (바로 화면에 반영)
+  $('styleSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-style]');
+    if (!b) return;
+    style = b.getAttribute('data-style');
+    Store.setSetting('style', style);
+    window.Sound.play('tap');
+    renderer.setBoss(tutorial ? window.TRAINER : boss, style);
+    syncTestOpts();
+  });
   Object.keys(OPTS).forEach(function (id) {
     $(id).addEventListener('change', function () {
       Store.setSetting(OPTS[id], $(id).checked);
@@ -190,9 +206,61 @@
   });
 
   // ---------------------------------------------------------------------
+  // 연수 (튜토리얼)
+  // ---------------------------------------------------------------------
+  var tutUI = {
+    step: function (st, i, n) {
+      $('tutStep').textContent = (i + 1) + '/' + n;
+      $('tutTitle').textContent = st.title;
+      $('tutText').textContent = st.text;
+      $('tutDots').innerHTML = new Array(st.need + 1).join('<i></i>');
+    },
+    progress: function (n) {
+      Array.prototype.forEach.call($('tutDots').children, function (d, i) { d.classList.toggle('on', i < n); });
+      if (n) window.Sound.play('perfect');
+    },
+    praise: function (text, bad) { flash(text, bad ? 'small bad' : 'perfect'); },
+    hint: function (zone, dur) { input.hint(zone, dur); },
+    done: function () {
+      Store.setSetting('tutorialDone', true);
+      setTimeout(function () { if (phase === 'tutorial') endTutorial(false); }, 900);
+    }
+  };
+
+  function startTutorial() {
+    hideAll();
+    shownBoss = window.TRAINER;
+    renderer.setBoss(window.TRAINER, style);
+    tutorial = new window.Tutorial(tutUI);
+    combat = tutorial.c;
+    renderMode = 'fight';
+    phase = 'tutorial';
+    paused = false;
+    input.clear();
+    $('hud').classList.add('hidden');
+    $('tutPanel').classList.remove('hidden');
+  }
+
+  /** 연수 끝내기. skipped: 건너뛰기, silent: 다른 화면으로 바로 이동 중 */
+  function endTutorial(skipped, silent) {
+    tutorial = null;
+    combat = null;
+    input.clearHints();
+    hintText.classList.remove('show');
+    $('tutPanel').classList.add('hidden');
+    Store.setSetting('tutorialDone', true);
+    if (silent) return;
+    phase = 'title';
+    renderMode = 'idle';
+    if (skipped) openOrg();
+    else show('scrTutDone');
+  }
+
+  // ---------------------------------------------------------------------
   // 흐름
   // ---------------------------------------------------------------------
   function goTitle() {
+    if (tutorial) endTutorial(false, true);
     phase = 'title';
     combat = null;
     renderMode = 'idle';
@@ -200,14 +268,17 @@
     show('scrTitle');
   }
 
+  var shownBoss = null; // 지금 3D로 보이는 상대 (연수 상대일 수도 있음)
   function setBoss(b) {
-    if (boss !== b || !renderer.boss) {
-      boss = b;
-      renderer.setBoss(b);
+    boss = b;
+    if (shownBoss !== b || renderer.style !== style) {
+      shownBoss = b;
+      renderer.setBoss(b, style);
     }
   }
 
   function goIntro(b) {
+    if (tutorial) endTutorial(false, true);
     setBoss(b);
     phase = 'intro';
     combat = null;
@@ -230,7 +301,7 @@
     Store.recordAttempt(boss.id);
     var rec = Store.get(boss.id);
     // 힌트: 설정이 켜져 있으면 매번, 아니면 첫 보스의 처음 두 판만
-    var hints = Store.getSetting('hints') ? 999 : (boss.hints && rec.attempts <= 2 ? boss.hints : 0);
+    var hints = Store.getSetting('hints') ? 999 : 0;
     var god = !!Store.getSetting('god');
     combat = new window.Combat(boss, { hints: hints, god: god });
     lastHp = { me: -1, foe: -1 };
@@ -513,6 +584,14 @@
       var evs = combat.drainEvents();
       for (var i = 0; i < evs.length; i++) handleEvent(evs[i]);
       updateHud(false);
+    } else if (tutorial && phase === 'tutorial') {
+      tutorial.update(dt);
+      combat.update(dt);
+      var tev = combat.drainEvents();
+      for (var j = 0; j < tev.length; j++) {
+        if (tutorial) tutorial.onEvent(tev[j]);
+        handleEvent(tev[j]);
+      }
     }
     // 카운트다운 중에는 전투 시간을 멈춘 채 대기 자세만 보여 줌
     renderer.update(paused ? 0 : dt, combat, renderMode);
@@ -524,6 +603,7 @@
     get combat() { return combat; },
     get phase() { return phase; },
     get boss() { return boss; },
+    get tutorial() { return tutorial; },
     fight: function (order) { goIntro(BOSSES[order - 1]); }
   };
 

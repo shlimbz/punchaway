@@ -42,6 +42,9 @@
     // ------------------------------------------------------------------ 1
     {
       id: 'kim', order: 1, rank: '사원', name: '김대충', animal: '나무늘보', style: '기본형',
+      build: 'chubby', theme: 'office', // 체형 · 배경
+      human: { skin: 0xf6d2b4, hair: 0x3b2a20, hairStyle: 'messy', eyes: 'sleepy', extras: ['ahoge', 'lanyard'],
+        shirt: 0xfdfcf7, hoodie: 0xb8c0cc, tie: null, pants: 0x6e7f99 }, // 사람 버전 외형
       hp: 180,
       introLine: '승진? 그거 대충 하면 되는 거 아냐~?',
       winLine: '에이… 대충 했는데 졌네…',
@@ -67,13 +70,15 @@
           [['feintL', 'jabR'], 1.2], [['feintR', 'hookL'], 1.2]
         ] }
       ],
-      annoyed: { after: 3, move: 'jabR', tellScale: 0.5 },
-      hints: 4 // 튜토리얼 힌트 횟수
+      annoyed: { after: 3, move: 'jabR', tellScale: 0.5 }
     },
 
     // ------------------------------------------------------------------ 2
     {
       id: 'park', order: 2, rank: '주임', name: '박잔소리', animal: '앵무새', style: '속공형',
+      build: 'thin', theme: 'meeting', // 체형 · 배경
+      human: { skin: 0xffe0c8, hair: 0x5a3b2a, hairStyle: 'bob', eyes: 'dot', extras: ['glasses', 'lipstick', 'earrings'], glassesColor: 0xd9534f,
+        shirt: 0xfffbe8, jacket: 0xff9a8a, tie: null, skirt: 0x5d6b8a, legs: 0x4a4458, pants: 0x5d6b8a }, // 사람 버전 외형
       hp: 200,
       introLine: '그거 아니라니까? 내가 몇 번을 말해! 몇 번을!',
       winLine: '…내가 말이 좀 많았나…',
@@ -106,6 +111,9 @@
     // ------------------------------------------------------------------ 3
     {
       id: 'lee', order: 3, rank: '대리', name: '이눈치', animal: '미어캣', style: '페이크형',
+      build: 'slim', theme: 'pantry', // 체형 · 배경
+      human: { skin: 0xf2cba8, hair: 0x1f1a17, hairStyle: 'sidepart', eyes: 'narrow', extras: ['eyesDart', 'blush'],
+        shirt: 0xeef5ff, vest: 0x9b7ede, tie: 0x5b4fa8, pants: 0x6b6f80 }, // 사람 버전 외형
       hp: 210,
       introLine: '…(눈치)… 지금 왼쪽 보셨죠? 아닌가?',
       winLine: '눈치로는… 안 되는구나…',
@@ -139,6 +147,9 @@
     // ------------------------------------------------------------------ 4
     {
       id: 'choi', order: 4, rank: '과장', name: '최꼰대', animal: '불독', style: '파워형',
+      build: 'fat', theme: 'dept', // 체형 · 배경
+      human: { skin: 0xe9b993, nose: 0xd99a7a, hair: 0x8c8c8c, hairStyle: 'combover', eyes: 'dot', extras: ['mustache', 'wrinkles'],
+        shirt: 0xfffaf0, jacket: 0x8a8f99, tie: 0x6a8f5a, pants: 0x6d6d78 }, // 사람 버전 외형
       hp: 240,
       introLine: '라떼는 말이야, 주먹 한 방으로 승진했어!',
       winLine: '요즘 애들… 주먹이 맵구먼…',
@@ -146,7 +157,7 @@
       look: {
         fur: 0xeedac0, face: 0xfff4e4, accent: 0xa8764a, nose: 0x3a2b26,
         shirt: 0xfffaf0, tie: 0x6a8f5a, pants: 0x6d6d78, glove: 0xd9534f, jacket: 0x8a8f99,
-        muzzle: 'jowls', ears: 'floppy', eyes: 'bead', extras: ['mustache', 'combover'], scale: 1.05
+        muzzle: 'jowls', ears: 'floppy', eyes: 'bead', extras: ['mustache', 'combover']
       },
       moves: moveSet([
         ['jab', 'jab', 0.8, 10, 0.9],
@@ -167,6 +178,9 @@
     // ------------------------------------------------------------------ 5
     {
       id: 'jung', order: 5, rank: '차장', name: '정야근', animal: '부엉이', style: '기술형',
+      build: 'thin', theme: 'night', // 체형 · 배경
+      human: { skin: 0xeac6a6, hair: 0x2b2420, hairStyle: 'messy', eyes: 'dot', extras: ['bags', 'loosetie', 'ahoge'],
+        shirt: 0xe9eef7, tie: 0x5f7fbf, pants: 0x4e556b }, // 사람 버전 외형
       hp: 260,
       introLine: '…아직 퇴근 안 했어? 나도 안 했어. 3일째.',
       winLine: '드디어… 퇴근할 수 있겠다…',
@@ -199,6 +213,9 @@
     // ------------------------------------------------------------------ 6
     {
       id: 'kang', order: 6, rank: '부장', name: '강철밥통', animal: '곰', style: '맷집형',
+      build: 'big', theme: 'gm', // 체형 · 배경
+      human: { skin: 0xd9a47e, hair: 0x9a9a9a, hairStyle: 'crew', eyes: 'dot', extras: ['badge', 'wrinkles'],
+        shirt: 0xf4f4f4, jacket: 0x3c4f73, tie: 0xd9534f, pants: 0x3c4f73 }, // 사람 버전 외형
       hp: 250, armor: 0.75, // 받는 데미지 75%
       interrupt: false,    // 너무 단단해서 선제 공격이 안 통함
       introLine: '정년까지 버티는 게 내 특기다. 때려 봐라.',
@@ -207,7 +224,7 @@
       look: {
         fur: 0x8b5e3c, face: 0xd9b48f, accent: 0x5e3d25, nose: 0x2e1f17,
         shirt: 0xf4f4f4, tie: 0xd9534f, pants: 0x3c4f73, glove: 0xffcf4d, jacket: 0x3c4f73,
-        muzzle: 'bear', ears: 'round', eyes: 'bead', extras: ['badge'], scale: 1.18
+        muzzle: 'bear', ears: 'round', eyes: 'bead', extras: ['badge'], scale: 1.05
       },
       moves: moveSet([
         ['jab', 'jab', 0.8, 11, 0.9],
@@ -229,6 +246,9 @@
     // ------------------------------------------------------------------ 7
     {
       id: 'yoon', order: 7, rank: '상무', name: '윤실적', animal: '여우', style: '고수형',
+      build: 'slim', theme: 'exec', // 체형 · 배경
+      human: { skin: 0xffe0c8, hair: 0x2a1e1a, hairStyle: 'bun', eyes: 'narrow', extras: ['glasses', 'lipstick', 'earrings'], glassesColor: 0x444a57,
+        shirt: 0xffffff, jacket: 0x444a57, tie: null, pants: 0x444a57 }, // 사람 버전 외형
       hp: 340,
       introLine: '이번 분기 KPI는 너를 쓰러뜨리는 거야.',
       winLine: '실적… 미달…',
@@ -262,6 +282,9 @@
     // ------------------------------------------------------------------ 8
     {
       id: 'jang', order: 8, rank: '사장', name: '장회장', animal: '사자', style: '최종 보스',
+      build: 'fat', theme: 'ceo', // 체형 · 배경
+      human: { skin: 0xf0c49e, hair: 0xf4f4f4, hairStyle: 'slick', eyes: 'dot', extras: ['beard', 'mustache', 'wrinkles', 'badge'],
+        shirt: 0xffffff, jacket: 0x7d2d3a, tie: 0xffd34d, pants: 0x3a2a35 }, // 사람 버전 외형
       hp: 370, armor: 0.85,
       introLine: '이 회사는 내 왕국이다. 신입 따위가 감히!',
       winLine: '…자네… 사장실 열쇠는 책상 서랍에 있네…',
@@ -269,7 +292,7 @@
       look: {
         fur: 0xf2c46d, face: 0xfbe6b8, accent: 0xc4682e, nose: 0x5a3020,
         shirt: 0xffffff, tie: 0xffd34d, pants: 0x3a2a35, glove: 0xffd34d, jacket: 0x7d2d3a,
-        muzzle: 'bear', ears: 'round', eyes: 'bead', extras: ['mane', 'crown'], scale: 1.1
+        muzzle: 'bear', ears: 'round', eyes: 'bead', extras: ['mane', 'crown'], scale: 1.05
       },
       moves: moveSet([
         ['jab', 'jab', 0.6, 10, 0.85],
@@ -299,8 +322,33 @@
     }
   ];
 
+
+  // 튜토리얼 상대: 인사팀 교육 담당 (스스로 공격하지 않고 tutorial.js 가 시킴)
+  var TRAINER = {
+    id: 'trainer', order: 0, rank: '인사팀', name: '오연수', animal: '판다', style: '교육 담당',
+    build: 'normal', theme: 'training',
+    hp: 9999,
+    introLine: '자, 연수 시작합니다~',
+    look: {
+      fur: 0xffffff, face: 0xffffff, accent: 0x2b2b2b, nose: 0x2b2b2b,
+      shirt: 0xeaf7f1, tie: 0x3fa784, pants: 0x5d6b8a, glove: 0x7fd0ff,
+      muzzle: 'bear', ears: 'small', eyes: 'bead', patches: true, extras: ['cheeks']
+    },
+    human: { skin: 0xffe0c8, hair: 0x5a3b2a, hairStyle: 'ponytail', eyes: 'dot', extras: ['blush', 'lanyard'],
+      shirt: 0xeaf7f1, jacket: 0x3fa784, tie: null, pants: 0x5d6b8a },
+    moves: moveSet([
+      ['jab', 'jab', 1.0, 6, 1.3],
+      ['hook', 'hook', 1.5, 10, 2.0],
+      ['feint', 'feint', 1.1]
+    ]),
+    idleRange: [999, 999],
+    phases: [{ minHp: 0, speed: 1, patterns: [[['jabL'], 1]] }],
+    annoyed: null
+  };
+
   root.BOSSES = BOSSES;
+  root.TRAINER = TRAINER;
   // 플레이어 직급: n번째 보스와 싸울 때의 내 직급
   root.PLAYER_RANKS = ['신입', '사원', '주임', '대리', '과장', '차장', '부장', '상무', '사장'];
-  if (typeof module !== 'undefined') module.exports = { BOSSES: BOSSES };
+  if (typeof module !== 'undefined') module.exports = { BOSSES: BOSSES, TRAINER: TRAINER };
 })(typeof window !== 'undefined' ? window : globalThis);

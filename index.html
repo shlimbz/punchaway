@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>퇴사 펀치!</title>
-<meta name="claude:search" content="퇴사 펀치는 신입사원 강아지가 회사 상사를 복싱으로 이겨 승진하는 모바일 세로형 3D 복싱 게임입니다. 화면 아래를 네 칸으로 나눠 위쪽은 잽과 훅, 아래쪽은 회피와 가드로 싸우며, 상대의 예고 동작을 보고 피한 뒤 반격합니다. 파스텔 톤의 아기자기한 3D 사무실 링에서 펀치아웃 같은 패턴 공략형 아케이드 게임입니다.">
+<meta name="claude:search" content="퇴사 펀치는 신입사원이 회사 상사 8명을 복싱으로 이겨 사장까지 승진하는 모바일 세로형 3D 복싱 게임입니다. 화면 아래 반투명 네 칸을 탭하고 밀어서 잽·스트레이트·어퍼컷·훅과 회피·가드를 쓰며, 연수 튜토리얼로 기술을 익힙니다. 동물 버전과 사람 버전 캐릭터, 보스마다 다른 사무실 배경을 가진 펀치아웃 같은 아기자기한 아케이드 게임입니다.">
 <meta name="theme-color" content="#fff4dc">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,6 +32,11 @@
       </div>
     </div>
 
+    <div id="tutPanel" class="hidden">
+      <div class="tut-top"><span id="tutStep">1/8</span><b id="tutTitle">피하기</b><button id="btnTutSkip">건너뛰기</button></div>
+      <p id="tutText"></p>
+      <div id="tutDots"></div>
+    </div>
     <div id="tellMark" class="tell-mark"></div>
     <div id="callouts"></div>
     <div id="hurt"></div>
@@ -40,10 +45,10 @@
 
   <!-- ===== 아래쪽: 4분할 터치 조작판 ===== -->
   <section id="pad" aria-label="조작판">
-    <div class="zone atk" data-zone="atkL"><b>왼손</b><small>탭 잽 · ← 밀어 훅</small></div>
-    <div class="zone atk" data-zone="atkR"><b>오른손</b><small>탭 잽 · 밀어 훅 →</small></div>
-    <div class="zone def" data-zone="defL"><b>← 피하기</b><small>탭 회피 · 꾹 가드</small></div>
-    <div class="zone def" data-zone="defR"><b>피하기 →</b><small>탭 회피 · 꾹 가드</small></div>
+    <div class="zone atk" data-zone="atkL" aria-label="왼손 펀치"><svg class="ic" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 25V15a9 9 0 0 1 18 0v9a4 4 0 0 1-4 4H17a4 4 0 0 1-4-3z"/><ellipse cx="12" cy="19" rx="4" ry="6"/><rect x="14" y="28" width="16" height="7" rx="2"/></svg></div>
+    <div class="zone atk" data-zone="atkR" aria-label="오른손 펀치"><svg class="ic flip" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 25V15a9 9 0 0 1 18 0v9a4 4 0 0 1-4 4H17a4 4 0 0 1-4-3z"/><ellipse cx="12" cy="19" rx="4" ry="6"/><rect x="14" y="28" width="16" height="7" rx="2"/></svg></div>
+    <div class="zone def" data-zone="defL" aria-label="왼쪽으로 피하기"><svg class="ic" viewBox="0 0 40 40" aria-hidden="true"><path d="M25 8 L12 20 L25 32"/></svg></div>
+    <div class="zone def" data-zone="defR" aria-label="오른쪽으로 피하기"><svg class="ic" viewBox="0 0 40 40" aria-hidden="true"><path d="M15 8 L28 20 L15 32"/></svg></div>
     <div id="hintText"></div>
   </section>
 
@@ -55,47 +60,22 @@
       <p class="tag">사원부터 사장까지, 주먹으로 승진하라</p>
       <button class="btn big" id="btnStart">출근하기</button>
       <div class="row">
-        <button class="btn" id="btnHow">조작법</button>
+        <button class="btn" id="btnTut">연수</button>
         <button class="btn" id="btnTest">테스트</button>
         <button class="btn icon" id="btnSound" aria-label="소리 켜고 끄기">소리 켬</button>
       </div>
-      <p class="pc-keys">PC: Q·E 잽 · Z·C 훅 · A·D 회피 (꾹 = 가드)</p>
+      <p class="pc-keys">PC: Q·E 펀치 · Z·C 훅 · A·D 피하기</p>
     </div>
   </div>
 
-  <!-- ===== 조작법 ===== -->
-  <div class="screen hidden" id="scrHow">
-    <div class="sheet">
-      <h2>이렇게 싸워요</h2>
-      <div class="how-pad">
-        <div class="hz atk"><b>왼손</b>탭 = 잽<br>바깥으로 밀기 = 훅</div>
-        <div class="hz atk"><b>오른손</b>탭 = 잽<br>바깥으로 밀기 = 훅</div>
-        <div class="hz def"><b>왼쪽</b>탭 = 회피<br>꾹 누르기 = 가드</div>
-        <div class="hz def"><b>오른쪽</b>탭 = 회피<br>꾹 누르기 = 가드</div>
-      </div>
-      <p class="rule-key">주먹이 온 <b>반대로 피하고</b>, 주먹이 온 <b>쪽을 쳐라</b></p>
-      <table class="rules moves">
-        <tr><th>내 기술</th><th>하는 법</th><th>특징</th></tr>
-        <tr><td>잽</td><td>탭</td><td>빠르고 약함</td></tr>
-        <tr><td>스트레이트</td><td>리듬 맞춰 탭탭탭</td><td>3타째가 2배</td></tr>
-        <tr><td>어퍼컷</td><td>피하자마자 바로 탭</td><td>가장 셈 (3배)</td></tr>
-        <tr><td>훅</td><td>바깥으로 밀기</td><td>2.5배, 가드를 깸<br>맞히면 상대가 밀려나 빈틈 끝</td></tr>
-      </table>
-      <table class="rules">
-        <tr><th>상대 공격</th><th>예고</th><th>막는 법</th></tr>
-        <tr><td>잽 <em>!</em></td><td>주먹을 살짝 당김</td><td>반대쪽 회피 · 가드하면 0</td></tr>
-        <tr><td>훅 <em>!!</em></td><td>팔을 크게 젖힘</td><td>반대쪽 회피 · 가드는 40%<br>젖히는 순간 그쪽 손으로 치면 <b>선제 공격</b></td></tr>
-        <tr><td>페이크</td><td>훅처럼 보임</td><td>먼저 피하거나 치면 손해</td></tr>
-        <tr><td>시간차</td><td>젖힌 채 부들부들</td><td>서두르지 말고 끝까지 보기</td></tr>
-      </table>
-      <ul class="tips">
-        <li>왼쪽 주먹을 <b>오른쪽으로 피한 뒤 왼손으로</b> 치면 카운터(1.4배). 엄지 두 개가 번갈아 움직여요.</li>
-        <li>맞기 직전에 피하면 <b>퍼펙트</b>: 빈틈이 더 길고 데미지 1.5배.</li>
-        <li>빈틈이 길면 <b>어퍼컷 → 잽 → 스트레이트 → 훅</b>으로 마무리해 보세요.</li>
-        <li>가드 중인 상대는 잽이 막혀요. <b>훅은 가드를 깹니다.</b></li>
-        <li>무작정 연타하면 상대가 짜증 내며 반격해요.</li>
-      </ul>
-      <button class="btn big" data-close>알겠어요</button>
+  <!-- ===== 연수 수료 ===== -->
+  <div class="screen hidden" id="scrTutDone">
+    <div class="sheet small">
+      <p class="round">신입사원 연수</p>
+      <h2>수료!</h2>
+      <p class="bubble">“이제 진짜 승진 심사예요. 화이팅!”</p>
+      <button class="btn big" id="btnTutGo">첫 출근하기</button>
+      <div class="row"><button class="btn" id="btnTutAgain">한 번 더 연습</button></div>
     </div>
   </div>
 
@@ -115,6 +95,9 @@
   <div class="screen hidden" id="scrTest">
     <div class="sheet small">
       <h2>테스트 설정</h2>
+      <div class="opt"><span>캐릭터<small>동물 버전과 사람 버전</small></span>
+        <div class="seg" id="styleSeg"><button type="button" data-style="animal">동물</button><button type="button" data-style="human">사람</button></div>
+      </div>
       <label class="opt"><span>모든 보스 열기<small>앞 보스를 안 이겨도 도전 가능</small></span><input type="checkbox" id="optUnlock"></label>
       <label class="opt"><span>체력 무한<small>맞아도 체력이 줄지 않아요 (기록 저장 안 함)</small></span><input type="checkbox" id="optGod"></label>
       <label class="opt"><span>힌트 항상 표시<small>눌러야 할 칸이 매번 반짝여요</small></span><input type="checkbox" id="optHints"></label>
@@ -178,7 +161,10 @@
 <script src="js/boss.js"></script>
 <script src="js/combat.js"></script>
 <script src="js/input.js"></script>
+<script src="js/models.js"></script>
+<script src="js/scenes.js"></script>
 <script src="js/renderer.js"></script>
+<script src="js/tutorial.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
