@@ -43,9 +43,14 @@
   var stage = $('stage');
   function resize() {
     var r = stage.getBoundingClientRect();
-    var vh = renderer.resize(Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height)));
-    // 보스가 보이는 영역 높이를 CSS에 알려 줌 (글자 연출·조작판 크기 계산용)
-    $('app').style.setProperty('--view-h', vh + 'px');
+    var w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    // 화면 나누기: 아래 조작판 높이를 먼저 정하고, 남은 위쪽에 보스가 오도록
+    var padH = Math.round(Math.min(420, Math.max(230, h * 0.44)));
+    var viewH = Math.min(Math.round(w * 1.08), h - padH + 16);
+    renderer.resize(w, h, viewH);
+    // 실제 값을 CSS에 알려 줌 (글자 연출·조작판 위치용)
+    $('app').style.setProperty('--view-h', viewH + 'px');
+    $('app').style.setProperty('--pad-h', padH + 'px');
   }
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
   window.addEventListener('resize', resize);
@@ -270,6 +275,9 @@
   // 연출: 글자 띄우기, 예고 표시, 힌트
   // ---------------------------------------------------------------------
   function flash(text, cls, top) {
+    if (cls && cls.indexOf('huge') >= 0) {
+      Array.prototype.forEach.call(document.querySelectorAll('.call.huge'), function (n) { n.remove(); });
+    }
     var d = document.createElement('div');
     d.className = 'call ' + (cls || '');
     d.textContent = text;
@@ -489,7 +497,7 @@
       lastSec = sec;
       var m = Math.floor(sec / 60), s = sec % 60;
       timerEl.textContent = m + ':' + (s < 10 ? '0' : '') + s;
-      timerEl.classList.toggle('low', sec <= 30);
+      $('pauseBtn').classList.toggle('low', sec <= 30);
     }
   }
 

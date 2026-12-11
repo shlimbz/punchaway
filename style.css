@@ -19,7 +19,7 @@
   --leaf: #7cc576;
   --gold: #ffd66b;
   --view-h: 56dvh;   /* 보스가 보이는 위쪽 영역 높이 (game.js 가 실제 값으로 갱신) */
-  --pad-h: max(230px, min(46dvh, calc(100dvh - var(--view-h) + 24px), 420px));
+  --pad-h: 44dvh;    /* 조작판 높이 (game.js 가 실제 값으로 갱신) */
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
 }
@@ -86,17 +86,16 @@ button { font: inherit; color: inherit; }
 .bar .fill { background: var(--mint-deep); transition: width .12s; }
 .foe .bar i { left: auto; right: 0; }
 .foe .bar .fill { background: var(--coral-deep); }
-.clock { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-#timer {
-  font: 22px/1 Jua, sans-serif; background: var(--ink); color: var(--paper);
-  padding: 8px 10px 6px; border-radius: 14px; min-width: 64px; text-align: center;
-  font-variant-numeric: tabular-nums;
+.clock {
+  pointer-events: auto; cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  border: 0; border-radius: 14px; padding: 8px 10px 6px;
+  background: var(--ink); color: var(--paper);
+  font: 22px/1 Jua, sans-serif;
 }
-#timer.low { background: var(--coral-deep); }
-#pauseBtn {
-  pointer-events: auto; width: 44px; height: 32px; border: 0; border-radius: 12px;
-  background: rgba(255, 250, 240, .9); font-family: Jua, sans-serif; cursor: pointer;
-}
+.clock.low { background: var(--coral-deep); }
+#timer { font: inherit; min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+.clock i { font-style: normal; font-size: 13px; opacity: .75; }
 
 /* 공격 예고 느낌표 */
 .tell-mark {
@@ -153,13 +152,13 @@ button { font: inherit; color: inherit; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   border: 2px solid rgba(255, 255, 255, .6);
   color: #fff;
-  -webkit-text-stroke: 4px rgba(90, 68, 51, .7); paint-order: stroke fill;
+  -webkit-text-stroke: 3px rgba(90, 68, 51, .65); paint-order: stroke fill;
   text-shadow: 0 2px 6px rgba(90, 68, 51, .4);
   transition: transform .06s, background-color .08s;
   cursor: pointer;
 }
 .zone b { font: 22px/1.1 Jua, sans-serif; pointer-events: none; }
-.zone small { font-size: 13px; pointer-events: none; -webkit-text-stroke-width: 3px; }
+.zone small { font-size: 13px; pointer-events: none; -webkit-text-stroke-width: 2.5px; letter-spacing: .02em; }
 .zone.atk { background: rgba(255, 128, 118, .26); }
 .zone.def { background: rgba(48, 170, 130, .24); }
 .zone.atk.on { background: rgba(255, 128, 118, .55); transform: scale(.97); }
@@ -312,7 +311,6 @@ button { font: inherit; color: inherit; }
 
 /* 낮은 화면 (가로가 넓은 PC 창 등) */
 @media (max-height: 640px) {
-  :root { --pad-h: 46dvh; }
   .zone small { display: none; }
   .title-sheet h1 { font-size: 44px; }
 }

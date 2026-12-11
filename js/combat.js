@@ -53,8 +53,8 @@
     WRONG_SIDE_MULT: 1.2,  // 주먹 오는 쪽으로 피하면 추가 데미지
     GUARD_HOOK_MULT: 0.4,  // 훅을 가드하면 받는 데미지 비율
 
-    INTERRUPT_FROM: 0.15, // 선제 공격 가능 구간: 예고 시간의 15% ~
-    INTERRUPT_TO: 0.65,   //                     ~ 65% (늦으면 '늦었다')
+    INTERRUPT_FROM: 0.2,  // 선제 공격 가능 구간: 팔을 젖히는 시간의 20% ~
+    INTERRUPT_TO: 0.6,    //                       ~ 60% (늦으면 '늦었다')
     INTERRUPT_STAGGER: 0.7, // 선제 공격 성공 시 휘청 시간
     TRAP_TELL_SCALE: 0.4, // 페이크에 걸렸을 때 날아오는 잽 예고 배율
 
@@ -64,7 +64,7 @@
     COMBO_TELL_MIN: 0.45,
     RECOVER_AFTER_HIT: 0.6,   // 플레이어를 때린 뒤 보스 정비 시간
     RECOVER_AFTER_GUARD: 0.5, // 가드당한 뒤 보스 정비 시간
-    STAGGER_TIME: 0.6,    // 훅으로 가드가 깨졌을 때 휘청이는 시간
+    STAGGER_TIME: 0.45,   // 훅으로 가드가 깨졌을 때 휘청이는 시간 (잽 한 방 들어갈 정도)
     FEINT_BACK: 0.3,      // 페이크 후 팔 거두는 시간
     BUFFER: 0.2,          // 이 시간 안에 미리 누른 입력은 저장해 뒀다가 실행
     KO_DELAY: 2.2         // KO 후 결과 화면까지 대기
@@ -108,6 +108,7 @@
       openSide: null,        // 빈틈에서 카운터 보너스를 받는 쪽
       comboHits: 0,          // 이번 빈틈에서 맞은 횟수
       blockedStreak: 0,      // 가드에 막힌 연속 횟수
+      guardBroken: false,    // 가드가 한 번 깨졌으면, 공격을 한 번 할 때까지 다시 안 깨짐
       hurtAt: -9, blockAt: -9, hurtSide: 'L', hurtKind: 'jab'
     };
 
@@ -328,6 +329,7 @@
             this._emit('feint', { side: e.move.side });
           } else {
             this._setEnemy('strike', CFG.STRIKE_TIME);
+            e.guardBroken = false;
             this._resolveEnemyStrike(e.move);
           }
         }
@@ -342,7 +344,8 @@
         if (el >= e.dur) this._afterStrike();
         break;
       case 'knockback':
-        if (el >= e.dur) this._setEnemy('idle', this._idleTime(0.7));
+        // 밀려났다 돌아오면 바로 반격 (훅 연타로 계속 묶어 두지 못하게)
+        if (el >= e.dur) this._nextAttack(0.9);
         break;
       case 'open':
       case 'stagger':
@@ -472,7 +475,7 @@
 
   P._afterStrike = function () {
     var e = this.enemy;
-    if (this._koAt != null) return;
+    if (this._koAt != null) { this._setEnemy('idle', 99); return; } // 플레이어 KO: 팔 거두고 대기
     if (e.queue.length) {
       // 콤보 진행 중: 빈틈 없이 다음 공격
       this._setEnemy('between', CFG.COMBO_GAP);
@@ -582,6 +585,7 @@
         return;
       }
       e.blockAt = this.t;
+      e.blockedStreak++; // 예고 중에 막힌 펀치도 '연타'로 셈
       this.stats.punchesBlocked++;
       var why = !canInterrupt ? (mv.kind === 'hook' ? 'armor' : 'guard')
         : pu.side !== mv.side ? 'wrongHand' : frac > CFG.INTERRUPT_TO ? 'late' : 'early';
@@ -592,8 +596,9 @@
     // 3) 가드 중 (대기·정비·콤보 사이·페이크 후·밀려남)
     if (e.state === 'idle' || e.state === 'recover' || e.state === 'between' ||
         e.state === 'feintBack' || e.state === 'knockback') {
-      if (pu.kind === 'hook' && e.state !== 'between' && e.state !== 'knockback') {
-        // 훅으로 가드 깨기
+      if (pu.kind === 'hook' && !e.guardBroken && e.state !== 'between' && e.state !== 'knockback') {
+        // 훅으로 가드 깨기 (보스가 다음 공격을 하기 전까지 한 번만)
+        e.guardBroken = true;
         dmg = this._hurtEnemy(3, pu.side, 'hook');
         e.comboHits = 0;
         e.perfectOpen = false;

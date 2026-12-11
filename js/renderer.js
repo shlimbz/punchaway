@@ -548,8 +548,9 @@
     scene.fog = new THREE.Fog(0xf7e6c4, 12, 26);
 
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
-    this.camBase = new V3(0, 2.75, 5.0);
-    this.camLook = new V3(0, 1.4, 0);
+    // 카메라 위치·바라보는 곳: 가장 큰 보스(사자 왕관)도 상단 바에 가리지 않게 맞춘 값
+    this.camBase = new V3(0, 2.75, 5.4);
+    this.camLook = new V3(0, 1.75, 0);
 
     scene.add(new THREE.HemisphereLight(0xfffaf0, 0xe8c9a0, 0.62));
     var sun = new THREE.DirectionalLight(0xffffff, 0.5);
@@ -586,7 +587,17 @@
   var R = Renderer.prototype;
 
   R.setBoss = function (bossData) {
-    if (this.boss) this.scene.remove(this.boss.root);
+    if (this.boss) {
+      // 이전 보스 모델을 메모리에서 정리 (공용 도형 GEO 는 남겨 둠)
+      var shared = [];
+      for (var g in GEO) shared.push(GEO[g]);
+      this.boss.root.traverse(function (o) {
+        if (!o.isMesh) return;
+        if (shared.indexOf(o.geometry) < 0) o.geometry.dispose();
+        o.material.dispose();
+      });
+      this.scene.remove(this.boss.root);
+    }
     this.boss = buildAnimal(bossData.look);
     this.scene.add(this.boss.root);
   };
@@ -597,11 +608,11 @@
    * 아래쪽에는 반투명 조작판이 올라가므로 보스가 손가락에 가리지 않아요.
    * @return 보스가 보이는 위쪽 영역의 높이(px)
    */
-  R.resize = function (w, h) {
+  R.resize = function (w, h, viewH) {
     this.gl.setSize(w, h, false);
-    var vh = Math.min(h, Math.round(w * 1.08));
+    var vh = Math.max(120, Math.min(h, viewH || Math.round(w * 1.08)));
     var cam = this.camera;
-    cam.fov = w / vh < 0.85 ? 46 : 40;
+    cam.fov = w / vh < 0.85 ? 44 : 38;
     cam.setViewOffset(w, vh, 0, 0, w, h); // aspect 와 투영을 함께 갱신
     this.viewH = vh;
     return vh;
@@ -764,6 +775,16 @@
         tg.mouth = 0.6;
         stars = e.perfectOpen;
         k = 10;
+        break;
+      case 'knockback':
+        // 훅을 맞고 뒤로 밀려남
+        var kb = 1 - easeOut(p);
+        tg.z = -0.45 * kb - 0.1;
+        tg.bend = -0.25 * kb;
+        tg.lean = (e.hurtSide === 'L' ? 0.2 : -0.2) * kb;
+        tg.gL.set(-0.55, 0.55, 0.35); tg.gR.set(0.55, 0.55, 0.35);
+        tg.eye = 0.2; tg.mouth = 0.8;
+        k = 14;
         break;
       case 'stagger':
         tg.gL.set(-0.85, 0.5, 0.3);

@@ -178,14 +178,14 @@
       },
       moves: moveSet([
         ['jab', 'jab', 0.7, 9, 0.95],
-        ['djab', 'jab', 0.55, 9, 1.0, { delay: 0.45 }],   // 시간차 잽
+        ['djab', 'jab', 0.6, 9, 1.05, { delay: 0.35 }],   // 시간차 잽
         ['hook', 'hook', 1.05, 16, 1.25],
-        ['dhook', 'hook', 0.85, 16, 1.35, { delay: 0.6 }] // 시간차 훅
+        ['dhook', 'hook', 0.9, 16, 1.4, { delay: 0.45 }] // 시간차 훅
       ]),
       idleRange: [0.7, 1.3],
       phases: [
         { minHp: 0.5, speed: 1.0, patterns: [
-          [['djabL'], 2], [['djabR'], 2], [['dhookL'], 2], [['dhookR'], 2],
+          [['jabL'], 1.5], [['jabR'], 1.5], [['djabL'], 2], [['djabR'], 2], [['dhookL'], 1.5], [['dhookR'], 1.5],
           [['jabL', 'djabR'], 2], [['jabR', 'jabL', 'dhookR'], 1.5]
         ] },
         { minHp: 0, speed: 0.9, patterns: [
@@ -199,7 +199,7 @@
     // ------------------------------------------------------------------ 6
     {
       id: 'kang', order: 6, rank: '부장', name: '강철밥통', animal: '곰', style: '맷집형',
-      hp: 280, armor: 0.7, // 받는 데미지 70%
+      hp: 250, armor: 0.75, // 받는 데미지 75%
       interrupt: false,    // 너무 단단해서 선제 공격이 안 통함
       introLine: '정년까지 버티는 게 내 특기다. 때려 봐라.',
       winLine: '내… 밥통이… 깨졌어…',
@@ -210,8 +210,8 @@
         muzzle: 'bear', ears: 'round', eyes: 'bead', extras: ['badge'], scale: 1.18
       },
       moves: moveSet([
-        ['jab', 'jab', 0.8, 11, 0.8],
-        ['hook', 'hook', 1.15, 18, 1.0]
+        ['jab', 'jab', 0.8, 11, 0.9],
+        ['hook', 'hook', 1.15, 16, 1.15]
       ]),
       idleRange: [0.9, 1.6],
       phases: [
