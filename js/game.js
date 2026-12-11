@@ -206,6 +206,105 @@
   });
 
   // ---------------------------------------------------------------------
+  // 앨범 (임시): 상대 9명과 배경을 빠르게 넘겨 보기
+  // ---------------------------------------------------------------------
+  var THEME_NAMES = {
+    office: '낮의 사무실', meeting: '회의실', pantry: '탕비실', dept: '노을 지는 부서',
+    night: '밤 11시 47분 사무실', gm: '부장실', exec: '임원층', ceo: '사장실', training: '연수원'
+  };
+  var album = null; // { list, i, act, idleFor }
+
+  function openAlbum() {
+    hideAll();
+    phase = 'album';
+    combat = null;
+    album = { list: BOSSES.concat([window.TRAINER]), i: 0, act: 'idle', idleFor: 0 };
+    $('pad').classList.add('hidden');
+    $('hud').classList.add('hidden');
+    $('album').classList.remove('hidden');
+    albumShow(0);
+  }
+
+  function albumShow(i) {
+    var n = album.list.length;
+    album.i = (i + n) % n;
+    var b = album.list[album.i];
+    shownBoss = b;
+    renderer.setBoss(b, style);
+    $('alNo').textContent = (album.i + 1) + '/' + n;
+    $('alName').textContent = b.rank + ' ' + b.name;
+    var body = { thin: '홀쭉', slim: '마른', normal: '보통', chubby: '통통', fat: '뚱뚱', big: '덩치' }[b.build] || '';
+    $('alInfo').textContent = (style === 'human' ? '사람' : b.animal) + ' · ' + body + ' · ' + (THEME_NAMES[b.theme] || '');
+    Array.prototype.forEach.call($('alStyle').children, function (x) {
+      x.classList.toggle('on', x.getAttribute('data-style') === style);
+    });
+    albumAct(album.act === 'attack' ? 'attack' : 'idle');
+  }
+
+  /** 앨범 동작: idle 대기 / attack 공격 보기 / hurt 맞기 / ko 쓰러지기 */
+  function albumAct(a) {
+    var b = album.list[album.i];
+    album.act = a;
+    Array.prototype.forEach.call($('alActs').children, function (x) {
+      x.classList.toggle('on', x.getAttribute('data-act') === a);
+    });
+    if (a === 'idle') { combat = null; renderMode = 'idle'; return; }
+    if (!combat || combat.boss !== b || a === 'attack') {
+      combat = new window.Combat(b, { god: true });
+      combat.timeLeft = Infinity;
+      combat._setEnemy('idle', 999);
+      album.idleFor = 0.6;
+    }
+    renderMode = 'fight';
+    var e = combat.enemy;
+    if (a === 'hurt') {
+      combat._setEnemy('idle', 999);
+      e.hurtSide = e.hurtSide === 'L' ? 'R' : 'L';
+      e.hurtKind = 'hook';
+      e.hurtAt = combat.t;
+      renderer.onEvent({ type: 'enemyHit', kind: 'hook', side: e.hurtSide });
+      window.Sound.play('hook');
+    } else if (a === 'ko') {
+      combat._setEnemy('ko');
+      renderer.onEvent({ type: 'ko' });
+      window.Sound.play('ko');
+    }
+  }
+
+  function closeAlbum() {
+    album = null;
+    combat = null;
+    renderer.orbit = false;
+    $('alCam').textContent = '돌려 보기';
+    $('album').classList.add('hidden');
+    $('pad').classList.remove('hidden');
+    goTitle();
+  }
+
+  click('btnAlbum', openAlbum);
+  click('alPrev', function () { albumShow(album.i - 1); });
+  click('alNext', function () { albumShow(album.i + 1); });
+  click('alClose', closeAlbum);
+  click('alCam', function () {
+    renderer.orbit = !renderer.orbit;
+    $('alCam').textContent = renderer.orbit ? '게임 시점' : '돌려 보기';
+  });
+  $('alActs').addEventListener('click', function (e) {
+    var x = e.target.closest('button[data-act]');
+    if (!x || !album) return;
+    window.Sound.unlock();
+    albumAct(x.getAttribute('data-act'));
+  });
+  $('alStyle').addEventListener('click', function (e) {
+    var x = e.target.closest('button[data-style]');
+    if (!x || !album) return;
+    style = x.getAttribute('data-style');
+    Store.setSetting('style', style);
+    window.Sound.play('tap');
+    albumShow(album.i);
+  });
+
+  // ---------------------------------------------------------------------
   // 연수 (튜토리얼)
   // ---------------------------------------------------------------------
   var tutUI = {
@@ -584,6 +683,19 @@
       var evs = combat.drainEvents();
       for (var i = 0; i < evs.length; i++) handleEvent(evs[i]);
       updateHud(false);
+    } else if (album && combat) {
+      // 앨범: '공격'이면 보스가 계속 기술을 보여 줌 (플레이어는 맞아도 체력 그대로)
+      if (album.act === 'attack' && combat.enemy.state === 'idle') {
+        album.idleFor -= dt;
+        if (album.idleFor <= 0) { combat._nextAttack(); album.idleFor = 0.7; }
+      }
+      combat.update(dt);
+      combat.drainEvents().forEach(function (ev) {
+        renderer.onEvent(ev);
+        if (ev.type === 'tell') window.Sound.play('tell');
+        if (ev.type === 'playerHit') window.Sound.play('playerHit');
+      });
+      if (album.act === 'attack' && combat.enemy.state === 'idle' && combat.enemy.dur < 50) combat._setEnemy('idle', 999);
     } else if (tutorial && phase === 'tutorial') {
       tutorial.update(dt);
       combat.update(dt);
@@ -604,6 +716,7 @@
     get phase() { return phase; },
     get boss() { return boss; },
     get tutorial() { return tutorial; },
+    get album() { return album; },
     fight: function (order) { goIntro(BOSSES[order - 1]); }
   };
 

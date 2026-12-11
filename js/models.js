@@ -450,6 +450,15 @@
     };
   }
 
+  // 한국인 피부 톤 (밝은 → 짙은). boss.js 에서 human.skin: 'light' 처럼 이름으로 고름
+  var SKIN = { light: 0xfae0cb, base: 0xf6d6bd, warm: 0xf2ccad, deep: 0xeec3a0 };
+  function skinColor(v) { return SKIN[v] || SKIN.base; }
+  /** 피부보다 살짝 짙은 색 (코·주름) */
+  function shade(hex, k) {
+    var r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+    return (Math.round(r * k) << 16) | (Math.round(g * k) << 8) | Math.round(b * k);
+  }
+
   // =======================================================================
   // 사람 머리 — human.skin / hair / hairStyle / eyes / extras
   //   hairStyle: messy bob sidepart combover crew bun slick ponytail short
@@ -459,7 +468,8 @@
     var ex = hu.extras || [];
     function has(x) { return ex.indexOf(x) >= 0; }
     var H = ch.head;
-    var skin = ch.mat(hu.skin), hair = ch.mat(hu.hair);
+    var skinHex = skinColor(hu.skin);
+    var skin = ch.mat(skinHex), hair = ch.mat(hu.hair);
     var dark = ch.mat(0x2a211c);
 
     // 얼굴 (동물의 숲 주민처럼 큰 머리)
@@ -477,12 +487,12 @@
         });
         break;
       case 'bob':
-        shell(1.1, 0.03, -0.06);
+        shell(1.08, 0.04, -0.13);
         [-1, 1].forEach(function (s) { H.add(mesh(GEO.sphere, hair, 0.38 * s, -0.14, 0.02, 0.14, 0.3, 0.3)); });
         H.add(mesh(GEO.sphere, hair, 0, 0.25, 0.3, 0.4, 0.13, 0.18));
         break;
       case 'sidepart':
-        shell(1.05, 0.06, -0.06);
+        shell(1.05, 0.06, -0.1);
         var sw = mesh(GEO.sphere, hair, 0.1, 0.3, 0.22, 0.34, 0.12, 0.22);
         sw.rotation.z = -0.3; H.add(sw);
         break;
@@ -495,10 +505,10 @@
         });
         break;
       case 'crew':
-        shell(1.03, 0.07, -0.04);
+        shell(1.03, 0.08, -0.09);
         break;
       case 'bun':
-        shell(1.06, 0.04, -0.06);
+        shell(1.06, 0.05, -0.1);
         H.add(mesh(GEO.sphere, hair, 0, 0.36, -0.3, 0.16));
         H.add(mesh(GEO.sphere, hair, 0, 0.26, 0.28, 0.36, 0.1, 0.16));
         break;
@@ -507,13 +517,13 @@
         H.add(mesh(GEO.sphere, hair, 0, 0.18, -0.22, 0.44, 0.32, 0.32));
         break;
       case 'ponytail':
-        shell(1.06, 0.04, -0.06);
+        shell(1.06, 0.05, -0.1);
         var pt = mesh(GEO.sphere, hair, 0, 0.05, -0.48, 0.12, 0.28, 0.12);
         pt.rotation.x = 0.5; H.add(pt);
         H.add(mesh(GEO.sphere, hair, 0, 0.26, 0.28, 0.38, 0.11, 0.16));
         break;
       default: // short
-        shell(1.05, 0.05, -0.05);
+        shell(1.05, 0.06, -0.09);
     }
     if (has('ahoge')) {
       var ah = mesh(GEO.cone, hair, 0.05, 0.55, 0, 0.04, 0.18, 0.04);
@@ -540,7 +550,7 @@
     });
     if (has('glasses')) H.add(mesh(GEO.box, ch.mat(hu.glassesColor || 0x2b2b2b), 0, 0.0, 0.47, 0.06, 0.015, 0.015));
     // 코
-    H.add(mesh(GEO.sphere, ch.mat(hu.nose || hu.skin), 0, -0.06, 0.44, 0.05, 0.045, 0.04));
+    H.add(mesh(GEO.sphere, ch.mat(shade(skinHex, 0.96)), 0, -0.06, 0.44, 0.05, 0.045, 0.04));
     // 입
     var mouth = mesh(GEO.sphere, ch.mat(has('lipstick') ? 0xe0546a : 0x7a3a33), 0, -0.17, 0.41, 0.07, 0.03, 0.03);
     H.add(mouth);
@@ -552,7 +562,7 @@
     }
     if (has('beard')) H.add(mesh(GEO.sphere, hair, 0, -0.27, 0.24, 0.3, 0.18, 0.24));
     if (has('wrinkles')) {
-      [0.24, 0.28].forEach(function (y) { H.add(mesh(GEO.box, ch.mat(0xc99a7a), 0, y, 0.39, 0.16, 0.008, 0.01)); });
+      [0.24, 0.28].forEach(function (y) { H.add(mesh(GEO.box, ch.mat(shade(skinHex, 0.82)), 0, y, 0.39, 0.16, 0.008, 0.01)); });
     }
     if (has('crown')) addCrown(ch, 0.52);
 
@@ -598,7 +608,7 @@
     var ch = new Character();
     ch.baseZ = 2.2;
     var human = style === 'human';
-    var fur = ch.mat(human ? 0xf6d2b4 : 0xfff1dc), ear = ch.mat(human ? 0x4a3426 : 0xc98d5c);
+    var fur = ch.mat(human ? SKIN.base : 0xfff1dc), ear = ch.mat(human ? 0x3b2a20 : 0xc98d5c);
     var shirt = ch.mat(0x9fdcc6), pants = ch.mat(0x56698c), shoe = ch.mat(0x3d3a48);
 
     [-0.15, 0.15].forEach(function (x) {
@@ -644,7 +654,7 @@
     var p = new THREE.Group();
     p.add(mesh(GEO.sphere, toon(shirtColor || 0xffffff), 0, 0.55, 0, 0.32, 0.4, 0.28));
     if (style === 'human') {
-      var skins = [0xf6d2b4, 0xeec19c, 0xffe0c8, 0xd9a47e];
+      var skins = [SKIN.light, SKIN.base, SKIN.warm, SKIN.deep];
       var hairs = [0x3b2a20, 0x5a3b2a, 0x1f1a17, 0x8a5a3a, 0x9a9a9a];
       p.add(mesh(GEO.sphere, toon(skins[seed % skins.length]), 0, 1.15, 0, 0.3, 0.29, 0.28));
       p.add(mesh(GEO.sphere, toon(hairs[seed % hairs.length]), 0, 1.2, -0.04, 0.32, 0.29, 0.29));
@@ -663,6 +673,6 @@
   root.TP3D = {
     THREE: THREE, V3: V3, GEO: GEO, toon: toon, basic: basic, mesh: mesh,
     setLimb: setLimb, disposeTree: disposeTree, BUILDS: BUILDS,
-    Character: Character, buildBoss: buildBoss, buildPlayer: buildPlayer, buildBystander: buildBystander
+    Character: Character, SKIN: SKIN, buildBoss: buildBoss, buildPlayer: buildPlayer, buildBystander: buildBystander
   };
 })(window);

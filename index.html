@@ -52,6 +52,23 @@
     <div id="hintText"></div>
   </section>
 
+  <!-- ===== 앨범 (임시): 상대와 배경 빠르게 보기 ===== -->
+  <div id="album" class="hidden">
+    <div class="al-head">
+      <button class="al-arrow" id="alPrev" aria-label="이전">‹</button>
+      <div class="al-name"><span id="alNo">1/9</span><b id="alName">김대충</b><small id="alInfo"></small></div>
+      <button class="al-arrow" id="alNext" aria-label="다음">›</button>
+    </div>
+    <div class="al-row">
+      <div class="seg" id="alStyle"><button type="button" data-style="animal">동물</button><button type="button" data-style="human">사람</button></div>
+      <button class="btn" id="alCam">돌려 보기</button>
+    </div>
+    <div class="al-row al-acts" id="alActs">
+      <button class="btn" data-act="idle">대기</button><button class="btn" data-act="attack">공격</button><button class="btn" data-act="hurt">맞기</button><button class="btn" data-act="ko">KO</button>
+    </div>
+    <button class="btn big" id="alClose">닫기</button>
+  </div>
+
   <!-- ===== 타이틀 ===== -->
   <div class="screen" id="scrTitle">
     <div class="sheet title-sheet">
@@ -102,6 +119,7 @@
       <label class="opt"><span>체력 무한<small>맞아도 체력이 줄지 않아요 (기록 저장 안 함)</small></span><input type="checkbox" id="optGod"></label>
       <label class="opt"><span>힌트 항상 표시<small>눌러야 할 칸이 매번 반짝여요</small></span><input type="checkbox" id="optHints"></label>
       <button class="btn big" data-close>완료</button>
+      <div class="row"><button class="btn" id="btnAlbum">앨범 (상대·배경 보기)</button></div>
       <button class="link" id="btnReset">기록 초기화</button>
     </div>
   </div>

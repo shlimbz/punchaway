@@ -79,6 +79,7 @@
     this.shakeAmt = 0;
     this.cheer = 0;
     this.time = 0;
+    this.orbit = false; // 앨범에서 보스를 돌려 보기
   }
 
   var R = Renderer.prototype;
@@ -515,6 +516,14 @@
     );
     tmpA.copy(this.camLook);
     tmpA.x += pl.cur.x * 0.1;
+    // 앨범의 '돌려 보기': 보스 둘레를 천천히 돌며 봄 (플레이어는 숨김)
+    pl.root.visible = !this.orbit;
+    if (this.orbit) {
+      this.orbitAngle = (this.orbitAngle || 0) + dt * 0.45;
+      var a = this.orbitAngle;
+      cam.position.set(Math.sin(a) * 4.6, 2.3, Math.cos(a) * 4.6);
+      tmpA.set(0, 1.45, 0);
+    }
     cam.lookAt(tmpA);
 
     this.gl.render(this.scene, cam);
